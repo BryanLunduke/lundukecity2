@@ -703,6 +703,16 @@ private:
     void post_message(std::string text);
     void mark_dirty();
 
+    // Review nov28 note: crisis_report() runs a whole-map scan and a power
+    // flood fill. The HUD asks for it every frame, so the last answer is
+    // kept and reused until the map or the event state changes (a sim
+    // tick, a tool, a load).
+    CrisisReport crisis_report_scan() const;
+    std::uint64_t crisis_key() const;
+    mutable bool crisis_cached_ = false;
+    mutable std::uint64_t crisis_cache_key_ = 0;
+    mutable CrisisReport crisis_cache_;
+
     std::string message_;
     std::string last_load_error_;
     int message_serial_ = 0;

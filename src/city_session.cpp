@@ -2750,7 +2750,54 @@ int CitySession::riot_crime() const
     return city_events::riot_crime_now(&engine_->sim);
 }
 
+std::uint64_t CitySession::crisis_key() const
+{
+    // FNV-1a over every input the scan reads: each map word (so a tick's
+    // animation, a tool, a fire or a load all change it) and the event
+    // fields behind the event chip.
+    const Micropolis &sim = engine_->sim;
+    std::uint64_t hash = 1469598103934665603ull;
+    auto mix = [&](std::uint64_t value) {
+        hash ^= value;
+        hash *= 1099511628211ull;
+    };
+    for (int x = 0; x < kWorldW; ++x) {
+        for (int y = 0; y < kWorldH; ++y) {
+            mix(sim.map[x][y]);
+        }
+    }
+    const CityEvents &events = sim.cityEvents;
+    mix(static_cast<std::uint64_t>(events.riotSteps));
+    mix(static_cast<std::uint64_t>(events.lionActive));
+    mix(static_cast<std::uint64_t>(events.lionX));
+    mix(static_cast<std::uint64_t>(events.lionY));
+    mix(static_cast<std::uint64_t>(events.prisonSteps));
+    mix(static_cast<std::uint64_t>(events.prisonX));
+    mix(static_cast<std::uint64_t>(events.prisonY));
+    mix(static_cast<std::uint64_t>(events.zoneCount));
+    mix(static_cast<std::uint64_t>(events.zoneBlock[0][0]));
+    mix(static_cast<std::uint64_t>(events.zoneBlock[0][1]));
+    mix(static_cast<std::uint64_t>(sim.disasterEvent));
+    mix(static_cast<std::uint64_t>(sim.disasterWait));
+    return hash;
+}
+
 CitySession::CrisisReport CitySession::crisis_report() const
+{
+    if (!ready_) {
+        crisis_cached_ = false;
+        return CrisisReport{};
+    }
+    const std::uint64_t key = crisis_key();
+    if (!crisis_cached_ || key != crisis_cache_key_) {
+        crisis_cache_ = crisis_report_scan();
+        crisis_cache_key_ = key;
+        crisis_cached_ = true;
+    }
+    return crisis_cache_;
+}
+
+CitySession::CrisisReport CitySession::crisis_report_scan() const
 {
     CrisisReport out;
     if (!ready_) {
