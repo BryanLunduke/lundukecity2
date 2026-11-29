@@ -581,7 +581,10 @@ void Shell::frame_panel(cairo_t *cr, double x, double y, double w, double h, con
         const double kTitleBand = dp(40);
         const TextMetrics title_metrics = measure_text(cr, title_font(), title, static_cast<int>(w - 24));
         const double title_y = y + std::max(rim, (kTitleBand - title_metrics.height) / 2.0);
-        const bool title_hint = gamepad_nav_ || deck_ || touch_used_;
+        // How to play only closes; the button strip already says "A Close,
+        // B Close", so its title skips the same words (review nov28 note).
+        const bool title_hint =
+            (gamepad_nav_ || deck_ || touch_used_) && !(dialog_ == Dialog::HowToPlay && hint_h_ > 0);
         const std::string hint = title_hint ? dialog_title_hint() : std::string();
         const TextMetrics hint_metrics = hint.empty() ? TextMetrics{} : measure_text(cr, ui_font(), hint, -1);
         const TitleBand band = title_band(w, rim, title_metrics.width, hint_metrics.width, !hint.empty());
@@ -624,7 +627,8 @@ void Shell::frame_panel(cairo_t *cr, double x, double y, double w, double h, con
     const double kTitleBand = dp(40);
     const TextMetrics title_metrics = measure_text(cr, title_font(), title, static_cast<int>(w - 24));
     const double title_y = y + std::max(rim, (kTitleBand - title_metrics.height) / 2.0);
-    const bool title_hint = gamepad_nav_ || deck_ || touch_used_;
+    const bool title_hint =
+        (gamepad_nav_ || deck_ || touch_used_) && !(dialog_ == Dialog::HowToPlay && hint_h_ > 0);
     const std::string hint = title_hint ? dialog_title_hint() : std::string();
     const TextMetrics hint_metrics = hint.empty() ? TextMetrics{} : measure_text(cr, ui_font(), hint, -1);
     const TitleBand band = title_band(w, rim, title_metrics.width, hint_metrics.width, !hint.empty());
