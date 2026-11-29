@@ -494,6 +494,8 @@ struct YearDigest {
     int ended_year = 1900;
     std::int64_t opening_funds = 0;
     std::int64_t closing_funds = 0;
+    // Set when the January tax collection is still to come (a live review).
+    bool taxes_follow = false;
     int tax_percent = 0;
 };
 
@@ -731,6 +733,12 @@ inline ReviewText make_review_text(const YearDigest &digest, int homes, int shop
         text.funds += "Funds down " + dollars(-delta) + " this year";
     } else {
         text.funds += "Broke even this year";
+    }
+    // Review nov28 #4: the review closes before January's collection, so
+    // say where that money goes instead of letting the budget look like a
+    // year the review missed.
+    if (digest.taxes_follow) {
+        text.funds += "\nJanuary's taxes count toward next year";
     }
     text.people = digest.card.population;
     if (!digest.card.population_change.empty()) {

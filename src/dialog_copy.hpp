@@ -146,8 +146,11 @@ inline BudgetCopy budget_copy(const CitySession::BudgetBook &book, bool tax_year
 {
     BudgetCopy copy;
     if (tax_year) {
-        copy.taxes = "Taxes collected: " + graph_money(book.taxes);
-        copy.closing_note = "This year is collected when the window closes.";
+        // Review nov28 #4: nothing is in the treasury until the window
+        // closes, so these read as due, not collected, and say which year
+        // the money counts toward (the Year in Review already ended).
+        copy.taxes = "Taxes due: " + graph_money(book.taxes);
+        copy.closing_note = "Taxes are collected when the window closes. They count toward the new year.";
         copy.tax_title = "Tax rate";
     } else if (book.estimates || !book.taxes_known) {
         copy.taxes = "Estimated taxes, not yet collected: " + graph_money(book.taxes);
@@ -163,9 +166,15 @@ inline BudgetCopy budget_copy(const CitySession::BudgetBook &book, bool tax_year
     // The graphs window labels the history sample ("last month" / "last
     // year"). This line is the budget's own figure: an estimate until the
     // tax year is collected.
-    copy.cash_flow = std::string(book.estimates ? "Estimated cash flow: " : "Collected cash flow: ") + flow;
-    copy.previous_funds = "Previous funds: " + graph_money(book.previous_funds);
-    copy.current_funds = "Current funds: " + graph_money(book.funds);
+    if (tax_year) {
+        copy.cash_flow = "Cash flow due: " + flow;
+        copy.previous_funds = "Funds now: " + graph_money(book.previous_funds);
+        copy.current_funds = "After collecting: " + graph_money(book.funds);
+    } else {
+        copy.cash_flow = std::string(book.estimates ? "Estimated cash flow: " : "Collected cash flow: ") + flow;
+        copy.previous_funds = "Previous funds: " + graph_money(book.previous_funds);
+        copy.current_funds = "Current funds: " + graph_money(book.funds);
+    }
     if (book.attraction_income > 0) {
         copy.attractions = book.attraction_collected
                                ? "Attractions in cash flow: +" + graph_money(book.attraction_income)

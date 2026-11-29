@@ -498,6 +498,7 @@ civic::YearDigest Shell::year_digest() const
     digest.ended_year = session_.review_year();
     digest.opening_funds = opening;
     digest.closing_funds = closing;
+    digest.taxes_follow = true;
     digest.tax_percent = book.tax_percent;
     return digest;
 }
