@@ -531,6 +531,12 @@ void Shell::button(cairo_t *cr, double x, double y, double w, double h, const ch
     const TextMetrics metrics = measure_text(cr, ui_font(), plain, -1);
     const double tx = x + (w - metrics.width) / 2.0;
     const double ty = y + (h - metrics.height) / 2.0;
+    if (!enabled) {
+        // A greyed chrome button reads as unavailable, the same dim ink the
+        // dialog buttons use (review nov28 #3: Classic editor Undo/Redo).
+        paint_mnemonic(cr, ui_font(), label, tx, ty, mnemonics_on(), 0.50, 0.49, 0.47);
+        return;
+    }
     const bool light = primary;
     paint_mnemonic(cr, ui_font(), label, tx, ty, mnemonics_on(), light ? 1 : theme::kTextR, light ? 1 : theme::kTextG,
                    light ? 1 : theme::kTextB);
