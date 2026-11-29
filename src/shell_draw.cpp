@@ -1276,7 +1276,9 @@ void Shell::draw_dialog(cairo_t *cr)
     text_spans_.clear();
     // Dialogs stay above the status line. Centering them in the full window
     // let a tall Load City panel cover "Funds" and the city name.
-    const double band_h = std::max(1.0, static_cast<double>(win_h_ - status_h_));
+    // On a handheld the button strip (hint_h_) is the bottom bar; a tall
+    // Controls page covered "A Close  B Close" (review nov28 #9).
+    const double band_h = std::max(1.0, static_cast<double>(win_h_ - std::max(status_h_, hint_h_)));
     const double large_w = std::min(static_cast<double>(dp(860)), std::max(1.0, win_w_ - 2.0 * margin));
     const double large_h = std::min(static_cast<double>(dp(640)), std::max(1.0, band_h - 2.0 * margin));
     auto buttons_at = [&](double px, double pw, double by, const std::vector<std::pair<const char *, int>> &buttons,
