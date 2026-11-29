@@ -680,7 +680,9 @@ void Shell::draw_terrain_band(cairo_t *cr)
                  primary ? kSlateDeep : (able[i] ? kSlateInk : kSlateDim));
             push_hot(bx, by, widths[i], bh, id);
         } else {
-            button(cr, bx, by, widths[i], bh, labels[i], id, !able[i]);
+            // Disabled, not "primary", when there is nothing to undo or redo
+            // (review nov28 #3).
+            button(cr, bx, by, widths[i], bh, labels[i], id, false, false, able[i]);
             if (primary) {
                 // The main action: a gold keyline like the chosen toolbar stone.
                 cairo_set_source_rgb(cr, 0xB8 / 255.0, 0x8C / 255.0, 0x2E / 255.0);
