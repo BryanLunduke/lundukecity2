@@ -2649,26 +2649,9 @@ void Shell::on_dialog_button(int id)
                 page = (controls_page_ + 1) % 3;
             } else if (id == kControlsPrev) {
                 page = (controls_page_ + 2) % 3;
-            } else if (id == kPageDot0) {
-                page = deck_ ? 1 : 0;
-            } else if (id == kPageDot1) {
-                page = deck_ ? 0 : 1;
             } else {
-                page = 2;
-            }
-            // Page dots are the visible page (keyboard, gamepad, touch), which
-            // a Deck session shows in a different order.
-            if (id == kPageDot0 || id == kPageDot1 || id == kPageDot2) {
-                const int shown = id == kPageDot0 ? 0 : id == kPageDot1 ? 1 : 2;
-                if (!deck_) {
-                    page = shown;
-                } else if (shown == 0) {
-                    page = 1;
-                } else if (shown == 1) {
-                    page = 0;
-                } else {
-                    page = 2;
-                }
+                // A dot is a place in the Prev/Next order, the one it lights.
+                page = id == kPageDot0 ? 0 : id == kPageDot1 ? 1 : 2;
             }
             controls_page_ = page;
             controls_scroll_ = 0;

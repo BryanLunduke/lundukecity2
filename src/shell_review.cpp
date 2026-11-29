@@ -2984,4 +2984,33 @@ void Shell::run_review_checks()
             return;
         }
     }
+
+    // Review2 nov28 (queued): on a Deck the Controls window opens on its
+    // first page (Gamepad) with the first dot lit, and each dot opens the
+    // page at that place in the Prev/Next order.
+    {
+        const bool deck_before = deck_;
+        const bool pad_before = gamepad_nav_;
+        deck_ = true;
+        gamepad_nav_ = true;
+        open_dialog(Dialog::Controls);
+        if (controls_page_position(controls_page_) != 0 || !controls_dot_lit(controls_page_, 0) ||
+            controls_dot_lit(controls_page_, 1) || std::string(controls_page_title(controls_page_, deck_)) != "Gamepad") {
+            fail("the Deck Controls window did not open on its first page with the first dot lit");
+            return;
+        }
+        on_hotspot(kPageDot1, 0, 0);
+        const std::string second = controls_page_title(controls_page_, deck_);
+        on_hotspot(kPageDot2, 0, 0);
+        const std::string third = controls_page_title(controls_page_, deck_);
+        on_hotspot(kControlsPrev, 0, 0);
+        const bool back_to_second = controls_dot_lit(controls_page_, 1);
+        if (second != "Keyboard and mouse" || third != "Touch" || !back_to_second) {
+            fail("Deck Controls dots: " + second + ", " + third + (back_to_second ? "" : ", Prev went elsewhere"));
+            return;
+        }
+        close_dialog();
+        deck_ = deck_before;
+        gamepad_nav_ = pad_before;
+    }
 }

@@ -144,6 +144,24 @@ inline std::string controls_page_indicator(int page)
     return std::to_string(index + 1) + "/3";
 }
 
+// The page's place in the Prev/Next order (0 first). A Deck leads with
+// the gamepad page, so its order is Gamepad, Keyboard and mouse, Touch.
+inline int controls_page_position(int page)
+{
+    int position = page % 3;
+    if (position < 0) {
+        position += 3;
+    }
+    return position;
+}
+
+// Review2 nov28 (queued): the page dots follow the Prev/Next order, so the
+// first page lights the first dot (a Deck lit the middle one, beside no Prev).
+inline bool controls_dot_lit(int page, int dot)
+{
+    return controls_page_position(page) == dot;
+}
+
 inline int controls_page_index(int page, bool deck)
 {
     int index = page % 3;

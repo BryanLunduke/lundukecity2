@@ -3339,14 +3339,14 @@ void Shell::draw_dialog(cairo_t *cr)
         const double next_w = dp(88);
         // Release nov24 #13: no Prev on the first page, no Next on the last.
         // Left and Right still wrap from the keyboard or pad.
-        const int position = ((controls_page_ % 3) + 3) % 3;
+        const int position = controls_page_position(controls_page_);
         if (position > 0) {
             button(cr, panel.x + margin, footer_y, prev_w, dp(28), "_Prev", kControlsPrev, false);
         }
         const double dots_x = panel.x + (panel.w - dots_w) / 2.0;
         for (int page = 0; page < 3; ++page) {
             const int id = page == 0 ? kPageDot0 : page == 1 ? kPageDot1 : kPageDot2;
-            const bool here = controls_page_index(controls_page_, deck_) == page;
+            const bool here = controls_dot_lit(controls_page_, page);
             button(cr, dots_x + page * (dot + dot_gap), footer_y + dp(6), dot, dot, "", id, false, here);
         }
         if (position < 2) {
