@@ -2817,8 +2817,14 @@ void Shell::draw_dialog(cairo_t *cr)
                     text_x = x + 16 + thumb_w + 8;
                 }
                 const int info_w = static_cast<int>(std::max(1.0, x + 12 + row_w - text_x - 8));
-                paint_text(cr, body_font(), city_file_title(name), text_x, ry + 4, theme::kTextR, theme::kTextG,
-                           theme::kTextB, info_w);
+                // Review2 nov28 #5: a file that is not a readable city is
+                // greyed, with the reason under it, so it reads as unavailable.
+                if (glance.ok) {
+                    paint_text(cr, body_font(), city_file_title(name), text_x, ry + 4, theme::kTextR, theme::kTextG,
+                               theme::kTextB, info_w);
+                } else {
+                    paint_text(cr, body_font(), city_file_title(name), text_x, ry + 4, sub_r, sub_g, sub_b, info_w);
+                }
                 if (glance.ok || !glance.summary.empty()) {
                     paint_text(cr, ui_font(), glance_stats_line(glance), text_x, ry + 28, sub_r, sub_g, sub_b, info_w);
                 }
