@@ -3073,7 +3073,18 @@ void Shell::draw_dialog(cairo_t *cr)
                     column[std::min(section.side, grid - 1)].push_back(&section);
                 }
             }
-            auto section_block = [&](const ControlsSection &section, double x, double y, double w, int columns) {
+            // Review nov28 #18: one key-chip width per column, so a section
+            // with short keys (New City window) lines up with its neighbours
+            // and a two-run list (Tool keys) uses the same chips in both runs.
+            auto widest_key = [&](const ControlsSection &section) {
+                double key = 0;
+                for (const ControlsRow &row : section.rows) {
+                    key = std::max(key, static_cast<double>(measure_text(cr, bold_font(), row.key, -1).width));
+                }
+                return key;
+            };
+            auto section_block = [&](const ControlsSection &section, double x, double y, double w, int columns,
+                                     double shared_key) {
                 double cy = y;
                 const double head_h = line_height(bold_font(), section.heading, w);
                 if (paint) {
@@ -3089,11 +3100,7 @@ void Shell::draw_dialog(cairo_t *cr)
                 for (int c = 0; c < columns; ++c) {
                     const int begin = c * per;
                     const int end = std::min(count, begin + per);
-                    double key_w = 0;
-                    for (int i = begin; i < end; ++i) {
-                        key_w = std::max(key_w, static_cast<double>(
-                                                    measure_text(cr, bold_font(), section.rows[static_cast<std::size_t>(i)].key, -1).width));
-                    }
+                    double key_w = std::max(shared_key, widest_key(section));
                     key_w = std::min(key_w + 2 * chip_pad, sub_w * 0.5);
                     const double sx = x + c * (sub_w + sub_gap);
                     const double action_x = sx + key_w + dp(10);
@@ -3170,6 +3177,8 @@ void Shell::draw_dialog(cairo_t *cr)
                                 at = end + 1;
                             }
                         }
+                        // Both runs share the widest chip (review nov28 #18).
+                        key_w = std::max(key_w, widest_key(*section));
                         const double sub = key_w + 2 * chip_pad + dp(10) + word_w + dp(4);
                         need = std::max(need, sub * runs + sub_gap * (runs - 1));
                     }
@@ -3187,17 +3196,21 @@ void Shell::draw_dialog(cairo_t *cr)
             for (int c = 0; c < grid; ++c) {
                 double cy = y0;
                 const double this_w = widths[c];
+                double column_key = 0;
+                for (const ControlsSection *section : column[c]) {
+                    column_key = std::max(column_key, widest_key(*section));
+                }
                 for (const ControlsSection *section : column[c]) {
                     // The long tool-key list gets two runs in its own column
                     // so it fits without scrolling on a laptop window.
                     const int runs = section->side == 2 && section->rows.size() > 12 ? 2 : 1;
-                    cy += section_block(*section, col_x, cy, this_w, runs) + section_gap;
+                    cy += section_block(*section, col_x, cy, this_w, runs, column_key) + section_gap;
                 }
                 col_x += this_w + col_gap;
                 y = std::max(y, cy);
             }
             for (const ControlsSection *section : band) {
-                y += section_block(*section, x0, y, inner, split ? 4 : 2) + section_gap;
+                y += section_block(*section, x0, y, inner, split ? 4 : 2, 0.0) + section_gap;
             }
             return std::max(0.0, y - y0 - section_gap);
         };
