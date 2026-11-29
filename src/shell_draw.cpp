@@ -5287,6 +5287,12 @@ void Shell::draw_toasts(cairo_t *cr, std::chrono::steady_clock::time_point now)
     if ((toasts_.empty() && !sticky) || view_w_ < dp(64) || view_h_ < dp(48)) {
         return;
     }
+    // Review nov28 #10: a modal window covers the map, and the toasts drawn
+    // under it peeked out half-hidden beside it. They wait off screen; the
+    // Messages window keeps every alert. The Welcome card keeps them.
+    if (dialog_ != Dialog::None && dialog_ != Dialog::Welcome) {
+        return;
+    }
     // Bottom-right of the map, clear of the scroll bars, stacking upward:
     // the sticky notice nearest the corner, then the newest alert. The map
     // clip keeps them off the toolbar and the status line.
