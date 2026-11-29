@@ -616,6 +616,23 @@ int hostile_review_session_probe(CitySession &session, int op)
         sim.primeRandom(1);
         return 0;
     }
+    if (op == 30 || op == 31) {
+        // Review2 nov28 #1: last January's class disagrees with the live
+        // census. 30: a Metropolis on paper, 88,840 people now. 31: a
+        // Capital on paper, 105,000 people now.
+        sim.cityClass = op == 30 ? CC_METROPOLIS : CC_CAPITAL;
+        sim.snapResPop = op == 30 ? 4442 : 5250; // (res + jobs * 8) * 20
+        sim.snapComPop = 0;
+        sim.snapIndPop = 0;
+        sim.snapDataCenterPop = 0;
+        sim.censusSnapshotValid = true;
+        return static_cast<int>(live_population_count(sim));
+    }
+    if (op == 32) {
+        // The deadline's own judgement.
+        sim.doScenarioScore(static_cast<Scenario>(sim.scenario));
+        return 0;
+    }
     if (op == 16) {
         // Taxes in hand are what make the road cut affordable. Cash alone
         // would cut the same request much harder.

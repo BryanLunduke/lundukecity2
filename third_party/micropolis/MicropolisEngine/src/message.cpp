@@ -335,6 +335,12 @@ void Micropolis::checkGrowth()
  * runs (doScenarioScore). Release nov24 #15 uses it for a "goal met, hold
  * until the deadline" note; the scenario is still judged only at the
  * deadline.
+ *
+ * Lunduke City 2 (review2 nov28 #1): the population goals read the live
+ * census (the last finished scan, the number the status line and the
+ * meter show), not cityClass. cityClass is only recomputed at the yearly
+ * evaluation, so the meter used to say "goal met" under 100,000 people
+ * and the deadline judged the city by last January's size.
  * @param type  Scenario.
  * @param known Set false for a type with no goal.
  */
@@ -342,23 +348,28 @@ bool Micropolis::scenarioGoalMet(Scenario type, bool &known)
 {
     bool met = false;
     known = true;
+    const Quad livePeople = censusSnapshotValid
+        ? static_cast<Quad>(cityPopulationOf(snapResPop, snapComPop, snapIndPop, snapDataCenterPop))
+        : getPopulation();
+    // The same line as getCityClass(): a Metropolis has more than 100,000.
+    const bool metropolis = livePeople > METROPOLIS_POPULATION_GOAL;
 
     switch (type) {
 
     case SC_DULLSVILLE:
-        if (cityClass >= CC_METROPOLIS) {
+        if (metropolis) {
             met = true;
         }
         break;
 
     case SC_SAN_FRANCISCO:
-        if (cityClass >= CC_METROPOLIS) {
+        if (metropolis) {
             met = true;
         }
         break;
 
     case SC_HAMBURG:
-        if (cityClass >= CC_METROPOLIS) {
+        if (metropolis) {
             met = true;
         }
         break;
