@@ -1033,7 +1033,9 @@ void Shell::draw_menu_dropdown(cairo_t *cr)
         if (bound_act >= 0) {
             accel_shown = chord_label(binds_.key[bound_act]);
         }
-        if (!accel_shown.empty() && !gamepad_nav_) {
+        // Keyboard shortcuts only where a keyboard is in play: not on a pad,
+        // nor on a Deck driven by touch or trackpad (review nov28 #5).
+        if (!accel_shown.empty() && mnemonics_allowed()) {
             const TextMetrics accel = measure_text(cr, menu_font(), accel_shown, -1);
             const double accel_pad = menu_scrolls ? 22.0 : 12.0;
             paint_text(cr, menu_font(), accel_shown, drop_x + drop_w - accel.width - accel_pad, y + pitch.text_dy,
