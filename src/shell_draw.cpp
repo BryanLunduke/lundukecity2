@@ -7465,6 +7465,7 @@ void Shell::draw_handheld_hud(cairo_t *cr)
                 push_hot(bx, top, col, demand_chip_h, kDemandMeter + i);
             }
         }
+        bool goal_second_row = false;
         if (goal_w > 0.0) {
             // Beside the demand chip when it fits, else on a row of its own
             // under the pills, cut to the room left of the minimap.
@@ -7472,6 +7473,7 @@ void Shell::draw_handheld_hud(cairo_t *cr)
             double gy = top;
             double room = mini_x_ - dp(16) - gx;
             if (room < goal_w && room < dp(220)) {
+                goal_second_row = true;
                 gx = dp(10);
                 gy = top + demand_chip_h + dp(6);
                 room = mini_x_ - dp(16) - gx;
@@ -7484,16 +7486,20 @@ void Shell::draw_handheld_hud(cairo_t *cr)
             slate_text(cr, bold_font(), shown, gx + goal_pad, ty, kSlateInk);
         }
         const CitySession::CrisisReport crisis = session_.crisis_report();
-        if (!crisis.text.empty()) {
+        // Review nov28 #13: an open window (the Inspect card) leaves the map
+        // to its own highlight; the chip sat on the building being read and
+        // cannot be tapped under the modal anyway.
+        if (!crisis.text.empty() && dialog_ == Dialog::None) {
             const double alert_pad = dp(10);
             const std::string alert = crisis.text;
             const double needed = measure_text(cr, bold_font(), alert, -1).width + alert_pad * 2;
             double ax = dp(10);
             double ay = top + demand_chip_h + dp(6);
-            if (goal_w > 0.0) {
+            if (goal_second_row) {
                 // Sit under the goal chip when that chip already took the
-                // second row, else under the demand chip.
-                ay = top + demand_chip_h + dp(6);
+                // second row, else under the demand chip. Both branches
+                // used to pick the second row, so the two chips overlapped.
+                ay += chip_h + dp(6);
             }
             const double room = mini_x_ - dp(16) - ax;
             const double aw = std::min(needed, std::max(room, static_cast<double>(dp(80))));
