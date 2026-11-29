@@ -2529,7 +2529,7 @@ void Shell::draw_dialog(cairo_t *cr)
         const ControlsPadNames pad_names = controls_pad_names();
         const std::vector<HowToPlaySection> sections = how_to_play_sections(deck_ || gamepad_nav_ ? &pad_names : nullptr);
         const double width = message_width(win_w_, margin, dp(400), std::max(static_cast<double>(dp(880)), win_w_ - 2 * margin));
-        const double inner = width - 2 * margin;
+        double inner = width - 2 * margin;
         const double head_gap = dp(4);
         const double col_gap = dp(24);
         const double avail = std::max(1.0, band_h - 2.0 * margin);
@@ -2576,6 +2576,16 @@ void Shell::draw_dialog(cairo_t *cr)
         }
         if (chrome + body_h > avail) {
             section_gap = dp(6);
+            if (split) {
+                cut = best_cut(section_gap);
+            }
+            body_h = body_for(split, section_gap, cut);
+        }
+        // Review nov28 #7: text that will scroll is laid out beside the
+        // scroll bar, not under it, and ends above the "More" mark.
+        const double track_room = std::max(4.0, static_cast<double>(dp(6))) + dp(6);
+        if (chrome + body_h > avail) {
+            inner -= track_room;
             if (split) {
                 cut = best_cut(section_gap);
             }
@@ -2635,8 +2645,10 @@ void Shell::draw_dialog(cairo_t *cr)
             if (howto_scroll_ < howto_scroll_max_) {
                 const char *more = "More";
                 const TextMetrics more_m = measure_text(cr, tag_font(), more, -1);
-                const double mx = panel.x + panel.w - margin - track_w - dp(8) - more_m.width;
-                const double my = body_bottom - more_m.height - dp(2);
+                // On the button row, left of Close, so it never covers a
+                // line of the text (review nov28 #7).
+                const double mx = panel.x + margin + dp(6);
+                const double my = panel.y + panel.h - margin - buttons_h + (buttons_h - more_m.height) / 2.0;
                 fill(cr, mx - dp(6), my - dp(2), more_m.width + dp(12), more_m.height + dp(4), theme::kMenuBgR,
                      theme::kMenuBgG, theme::kMenuBgB);
                 paint_text(cr, tag_font(), more, mx, my, 0.45, 0.04, 0.02, -1);
