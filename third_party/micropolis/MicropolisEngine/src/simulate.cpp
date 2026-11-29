@@ -421,6 +421,10 @@ void Micropolis::initSimMemory()
         cashFlowHist[i] = 0;
         cashFlowExact[i] = 1;
     }
+    // Review2 nov28 #2: nothing has been collected in a new city. The last
+    // city's January flow used to stay here and was written into every
+    // monthly sample until this city's first January.
+    cashFlow = 0;
     totalPop = 0;
     resValve = 0;
     comValve = 0;
@@ -1111,6 +1115,162 @@ void Micropolis::seedCashFlowHistoryFromMoney()
         const int sample = (int)moneyHist[i];
         cashFlowHist[i] = (Quad)(sample - 128) * 20;
         cashFlowExact[i] = (sample > 0 && sample < 255) ? 1 : 0;
+    }
+}
+
+
+namespace {
+
+// The month (0 = January) of a monthly census sample taken at city time t.
+int census_month(Quad t)
+{
+    return (int)((t / CENSUS_FREQUENCY_10) % 12);
+}
+
+unsigned char money_history_byte(Quad flow)
+{
+    const Quad scaled = (flow / 20) + 128;
+    if (scaled <= 0) {
+        return 0;
+    }
+    if (scaled >= 255) {
+        return 255;
+    }
+    return (unsigned char)scaled;
+}
+
+} // namespace
+
+
+/**
+ * Review2 nov28 #2: set the cash flow in effect after a load, and repair
+ * history that an older build filled with another city's flow.
+ *
+ * cashFlow is only set when January's taxes are collected, and the monthly
+ * census (which runs just before the tax in the January tick) copies it
+ * into the history. So the samples from February through the next January
+ * are always one value. Older builds did not reset cashFlow on a new city
+ * or a load, so the samples up to the next January could hold the flow of
+ * whatever city was open before. Two signs of that are repaired here:
+ *
+ *  - Samples taken in a city's first tax year (city time 1..48): a new
+ *    city, or a classic file that starts in January 1900, has collected
+ *    nothing yet, so those samples are 0.
+ *  - A year whose samples change once part-way through: the older run is
+ *    the city's own flow (saved before the load), the newer run is the
+ *    previous city's.
+ *
+ * Only exact LC2 histories (the "LCF1" trailer) are repaired; a classic
+ * file's capped history byte is left as it was.
+ *
+ * @param exactHistory  True when the file carried the cash-flow trailer.
+ * @param censusPending True when the saved phase had not reached this
+ *                      cycle's census (phase 9), so the newest sample is
+ *                      the month before cityTime's.
+ */
+void Micropolis::settleCashFlowAfterLoad(bool exactHistory, bool censusPending)
+{
+    cashFlow = 0;
+    if (!exactHistory || cityTime < CENSUS_FREQUENCY_10) {
+        // A classic file has no flow collected in this game yet, the same
+        // as the first city opened after launch always had.
+        return;
+    }
+    const int count = HISTORY_LENGTH / 4; // 120 monthly samples
+    Quad newest = cityTime - (cityTime % CENSUS_FREQUENCY_10);
+    if (censusPending && cityTime % CENSUS_FREQUENCY_10 == 0) {
+        newest -= CENSUS_FREQUENCY_10;
+    }
+    if (newest <= 0) {
+        return;
+    }
+    bool changed[HISTORY_LENGTH / 2] = {};
+
+    // First tax year: nothing had been collected.
+    for (int i = 0; i < count; i++) {
+        const Quad t = newest - (Quad)i * CENSUS_FREQUENCY_10;
+        if (t <= 0) {
+            break;
+        }
+        if (t <= TAX_FREQUENCY && cashFlowHist[i] != 0) {
+            cashFlowHist[i] = 0;
+            cashFlowExact[i] = 1;
+            changed[i] = true;
+        }
+    }
+
+    // One value per tax year (February through the next January). A year
+    // that changes exactly once part-way through keeps its older value.
+    int start = 0; // newest index of the current tax year
+    while (start < count) {
+        int end = start; // oldest index of this tax year
+        while (end + 1 < count) {
+            const Quad t = newest - (Quad)end * CENSUS_FREQUENCY_10;
+            if (t <= 0 || census_month(t) == 1) {
+                break; // February opens the tax year
+            }
+            end++;
+        }
+        const Quad oldestTime = newest - (Quad)end * CENSUS_FREQUENCY_10;
+        if (oldestTime > 0 && end > start) {
+            int changes = 0;
+            int split = -1;
+            for (int i = end; i > start; i--) {
+                if (cashFlowHist[i - 1] != cashFlowHist[i]) {
+                    changes++;
+                    split = i - 1;
+                }
+            }
+            if (changes == 1) {
+                const Quad own = cashFlowHist[end];
+                for (int i = split; i >= start; i--) {
+                    cashFlowHist[i] = own;
+                    cashFlowExact[i] = cashFlowExact[end];
+                    changed[i] = true;
+                }
+            }
+        }
+        start = end + 1;
+        if (oldestTime <= 0) {
+            break;
+        }
+    }
+
+    // The 120-year history keeps each January sample. Copy the repaired
+    // ones that the monthly history still covers.
+    const Quad lastJanuary = newest - (newest % TAX_FREQUENCY);
+    for (int year = 0; year < count; year++) {
+        const Quad t = lastJanuary - (Quad)year * TAX_FREQUENCY;
+        if (t <= 0) {
+            break;
+        }
+        const int i = (int)((newest - t) / CENSUS_FREQUENCY_10);
+        if (i >= count) {
+            break;
+        }
+        if (changed[i]) {
+            cashFlowHist[count + year] = cashFlowHist[i];
+            cashFlowExact[count + year] = cashFlowExact[i];
+            changed[count + year] = true;
+        }
+    }
+    for (int i = 0; i < HISTORY_LENGTH / 2; i++) {
+        if (changed[i]) {
+            moneyHist[i] = money_history_byte(cashFlowHist[i]);
+        }
+    }
+
+    if (census_month(newest) != 0) {
+        // The newest sample was taken after this year's tax: it is the
+        // flow in effect.
+        cashFlow = cashFlowHist[0];
+        return;
+    }
+    // The newest sample is January's, taken just before the tax. The flow
+    // that tax set is the saved receipt (an annual gift is not stored, so
+    // a Zoo, Big Park or Library gift is left out until next January).
+    if (taxReceiptKnown && (resPop + comPop + indPop) > 0) {
+        cashFlow = (Quad)taxFund - ((Quad)policeFund + (Quad)fireFund + (Quad)roadFund);
     }
 }
 

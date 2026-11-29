@@ -2494,6 +2494,9 @@ public:
     /** Fill the parallel history from the capped moneyHist bytes. */
     void seedCashFlowHistoryFromMoney();
 
+    /** After a load: the flow in effect, and older builds' stale samples repaired. */
+    void settleCashFlowAfterLoad(bool exactHistory, bool censusPending);
+
     void setHistory(int historyType, int historyScale,
                     int historyIndex, short historyValue);
 
@@ -2954,6 +2957,9 @@ public:
 
     /** 1 when cashFlowHist holds the real flow, 0 when it is only the cap. */
     unsigned char cashFlowExact[HISTORY_LENGTH / 2];
+
+    /** The last file loaded carried the exact cash-flow trailer (LCF1). */
+    bool loadedExactCashFlow;
 
     float externalMarket;
 

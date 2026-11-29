@@ -631,6 +631,7 @@ void Micropolis::init()
 
     // Quad cashFlow. A short wrapped a normal capital's annual flow.
     cashFlow = 0;
+    loadedExactCashFlow = false;
 
     // float externalMarket;
     externalMarket = (float)4.0;
