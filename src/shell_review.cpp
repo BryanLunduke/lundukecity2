@@ -3013,4 +3013,34 @@ void Shell::run_review_checks()
         deck_ = deck_before;
         gamepad_nav_ = pad_before;
     }
+
+    // Review2 nov28 (queued): the hover card's Show power button is a dark
+    // slate pill in the Slate HUD and the Classic chrome button in Classic.
+    {
+        const bool slate_before = slate_;
+        auto face = [&](bool slate) {
+            slate_ = slate;
+            cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, 120, 40);
+            cairo_t *cr = cairo_create(surface);
+            cairo_set_source_rgb(cr, 0.5, 0.0, 0.5);
+            cairo_paint(cr);
+            hover_card_button(cr, 4, 4, 112, 32, "Show _power", kInspectPower);
+            cairo_destroy(cr);
+            cairo_surface_flush(surface);
+            // A spot inside the face, clear of the label.
+            const unsigned char *px = cairo_image_surface_get_data(surface) +
+                                      8 * cairo_image_surface_get_stride(surface) + 10 * 4;
+            const int light = (px[0] + px[1] + px[2]) / 3;
+            cairo_surface_destroy(surface);
+            return light;
+        };
+        const int slate_face = face(true);
+        const int classic_face = face(false);
+        slate_ = slate_before;
+        if (slate_face > 90 || classic_face < 150) {
+            fail("the hover card's Show power button: Slate face " + std::to_string(slate_face) + ", Classic face " +
+                 std::to_string(classic_face));
+            return;
+        }
+    }
 }

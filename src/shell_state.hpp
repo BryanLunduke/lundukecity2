@@ -381,6 +381,7 @@ private:
     void activate_file_row();
     void button(cairo_t *cr, double x, double y, double w, double h, const char *label, int id, bool primary,
                 bool selected = false, bool enabled = true);
+    void hover_card_button(cairo_t *cr, double x, double y, double w, double h, const char *label, int id);
     void label(cairo_t *cr, const char *font, const std::string &text, double x, double y, int wrap);
     void frame_panel(cairo_t *cr, double x, double y, double w, double h, const char *title);
     void paint_vga_veil(cairo_t *cr);
