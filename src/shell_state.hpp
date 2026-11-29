@@ -140,6 +140,8 @@ private:
     std::vector<std::pair<std::string, std::string>> pad_legend() const;
     void draw_pad_legend(cairo_t *cr, double y, double strip_h);
     bool dialog_only_closes() const;
+    // Why the chosen disaster cannot start, or empty when it can.
+    std::string disaster_blocked() const;
     bool focus_is_slider() const;
     const char *dialog_accept_verb() const;
     void draw_minimap_overlay(cairo_t *cr);

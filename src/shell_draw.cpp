@@ -1696,11 +1696,10 @@ void Shell::draw_dialog(cairo_t *cr)
             question = "Cause a nuclear meltdown?";
             detail = "A nuclear plant will melt down. This cannot be undone.";
         }
-        std::string blocked;
+        // makeMeltdown only finds a full Nuclear Plant. Without one the
+        // Start button used to do nothing and still mark the city changed.
+        const std::string blocked = disaster_blocked();
         if (disaster_ == Action::Meltdown) {
-            // makeMeltdown only finds a full Nuclear Plant. Without one the
-            // Start button used to do nothing and still mark the city changed.
-            blocked = session_.meltdown_unavailable();
             if (!blocked.empty()) {
                 question = "This disaster cannot start right now.";
                 detail = blocked.c_str();
@@ -1714,7 +1713,6 @@ void Shell::draw_dialog(cairo_t *cr)
             title = row.title;
             question = row.question;
             detail = row.detail;
-            blocked = session_.event_unavailable(kind);
             if (!blocked.empty()) {
                 question = "This disaster cannot start right now.";
                 detail = blocked.c_str();
@@ -4977,9 +4975,23 @@ void Shell::draw(cairo_t *cr)
 
 bool Shell::dialog_only_closes() const
 {
+    // A disaster that cannot start shows only Close; its hints say so too
+    // (review nov28 #6).
     return dialog_ == Dialog::Graphs || dialog_ == Dialog::Evaluation || dialog_ == Dialog::Query ||
            dialog_ == Dialog::About || dialog_ == Dialog::Info || dialog_ == Dialog::LoadError ||
-           dialog_ == Dialog::SaveError || dialog_ == Dialog::HowToPlay;
+           dialog_ == Dialog::SaveError || dialog_ == Dialog::HowToPlay ||
+           (dialog_ == Dialog::Disaster && !disaster_blocked().empty());
+}
+
+std::string Shell::disaster_blocked() const
+{
+    if (disaster_ == Action::Meltdown) {
+        return session_.meltdown_unavailable();
+    }
+    if (menu_table::city_event_index(disaster_) >= 0) {
+        return session_.event_unavailable(static_cast<city_events::Kind>(menu_table::city_event_index(disaster_)));
+    }
+    return std::string();
 }
 
 bool Shell::focus_is_slider() const
