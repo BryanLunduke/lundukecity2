@@ -379,6 +379,19 @@ void round_dialog_rect(cairo_t *cr, double x, double y, double w, double h, doub
 }
 
 // Pale outline for the road key swatch so it reads on dark and light keys.
+// Review nov28 #16: a focused text field gets the same orange ring as a
+// focused button, so a pad player can see the D-pad has reached it.
+static void field_focus_ring(cairo_t *cr, double x, double y, double w, double h)
+{
+    const double gap = 3.0;
+    cairo_save(cr);
+    round_dialog_rect(cr, x - gap, y - gap, w + 2.0 * gap, h + 2.0 * gap, 3.0 + gap);
+    cairo_set_source_rgb(cr, theme::kFocusR, theme::kFocusG, theme::kFocusB);
+    cairo_set_line_width(cr, 3.0);
+    cairo_stroke(cr);
+    cairo_restore(cr);
+}
+
 static void road_key_outline(cairo_t *cr, double x, double y, double w, double h)
 {
     cairo_save(cr);
@@ -1810,6 +1823,9 @@ void Shell::draw_dialog(cairo_t *cr)
             stroke_rect(cr, x + margin, field_y, dw - 2 * margin, dp(36), theme::kMenuFrameR, theme::kMenuFrameG,
                         theme::kMenuFrameB);
             push_hot(x + margin, field_y, dw - 2 * margin, dp(36), kFieldName);
+            if (focus_id_ == kFieldName) {
+                field_focus_ring(cr, x + margin, field_y, dw - 2 * margin, dp(36));
+            }
             paint_text(cr, body_font(), field_a_.empty() ? " " : field_a_, x + margin + dp(8), field_y + dp(8),
                        theme::kTextR, theme::kTextG, theme::kTextB, static_cast<int>(dw - 2 * margin - dp(16)));
             const bool name_editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -1892,6 +1908,9 @@ void Shell::draw_dialog(cairo_t *cr)
             }
             push_hot(seed_x, seed_y, seed_w, dp(32), kFieldSeed);
             push_focus(kFieldSeed);
+            if (focus_id_ == kFieldSeed) {
+                field_focus_ring(cr, seed_x, seed_y, seed_w, dp(32));
+            }
             // One line, clipped to the box. A long seed used to wrap onto
             // the error line under the field.
             {
@@ -2220,6 +2239,9 @@ void Shell::draw_dialog(cairo_t *cr)
                     theme::kMenuFrameB);
         push_hot(x + margin, field_y, dw - 2 * margin, dp(36), kFieldName);
         push_focus(kFieldName);
+        if (focus_id_ == kFieldName) {
+            field_focus_ring(cr, x + margin, field_y, dw - 2 * margin, dp(36));
+        }
         paint_text(cr, body_font(), field_a_, x + margin + dp(8), field_y + dp(8), theme::kTextR, theme::kTextG,
                    theme::kTextB, static_cast<int>(dw - 2 * margin - dp(16)));
         const bool rename_editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -2262,6 +2284,9 @@ void Shell::draw_dialog(cairo_t *cr)
                     theme::kMenuFrameB);
         push_hot(x + margin, field_y, dw - 2 * margin, dp(36), kFieldName);
         push_focus(kFieldName);
+        if (focus_id_ == kFieldName) {
+            field_focus_ring(cr, x + margin, field_y, dw - 2 * margin, dp(36));
+        }
         paint_text(cr, body_font(), field_a_, x + margin + dp(8), field_y + dp(8), theme::kTextR, theme::kTextG,
                    theme::kTextB, static_cast<int>(dw - 2 * margin - dp(16)));
         const bool editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -2824,6 +2849,9 @@ void Shell::draw_dialog(cairo_t *cr)
             stroke_rect(cr, x + 16, name_y, dw - 32, name_h, theme::kMenuFrameR, theme::kMenuFrameG, theme::kMenuFrameB);
             push_hot(x + 16, name_y, dw - 32, name_h, kFieldName);
             push_focus(kFieldName);
+            if (focus_id_ == kFieldName) {
+                field_focus_ring(cr, x + 16, name_y, dw - 32, name_h);
+            }
             paint_text(cr, body_font(), field_a_, x + 24, name_y + dp(8), theme::kTextR, theme::kTextG, theme::kTextB,
                        static_cast<int>(dw - 48));
             const bool save_editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
