@@ -830,13 +830,15 @@ void Shell::draw_terrain_hud(cairo_t *cr)
     double title_w = pad + tag_w + sep + piece_w + sep + brush_w + pad;
     std::string city = field_a_;
     double city_w = city.empty() ? 0.0 : measure_text(cr, ui_font(), city, -1).width;
-    const double city_room = right_limit - x - buttons - dp(16) - title_w - sep;
+    // Review nov28 #14: the city name sits after a divider so it does not
+    // read as part of the brush ("1x1 brush q").
+    const double city_room = right_limit - x - buttons - dp(16) - title_w - sep * 2;
     if (city_w > 0.0 && city_room >= dp(60)) {
         if (city_w > city_room) {
             city = fit(cr, ui_font(), city, static_cast<int>(city_room));
             city_w = measure_text(cr, ui_font(), city, -1).width;
         }
-        title_w += sep + city_w;
+        title_w += sep * 2 + city_w;
     } else {
         city.clear();
     }
@@ -857,6 +859,10 @@ void Shell::draw_terrain_hud(cairo_t *cr)
         text(cr, ui_font(), brush, cx, ty + dp(1), kSlateInk);
         cx += brush_w + sep;
         if (!city.empty()) {
+            cairo_set_source_rgb(cr, kSlateEdge.r, kSlateEdge.g, kSlateEdge.b);
+            cairo_rectangle(cr, std::floor(cx) + 0.5 - 1.0, top + dp(12), 1.0, chip_h - dp(24));
+            cairo_fill(cr);
+            cx += sep;
             text(cr, ui_font(), city, cx, ty + dp(1), kSlateDim);
         }
     }
