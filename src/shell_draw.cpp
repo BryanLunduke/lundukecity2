@@ -653,17 +653,36 @@ void Shell::draw_osk(cairo_t *cr, double x, double y, double w, double max_h)
     // #7); the focused key is drawn last so its neighbours do not cover it.
     cairo_rectangle(cr, x - 6, y - 6, w + 12, max_h + 12);
     cairo_clip(cr);
+    // The D-pad walks keys in layout order (review nov28 #1). The focused key
+    // still joins the focus list in its layout slot; only its paint waits.
     for (int pass = 0; pass < 2; ++pass) {
         for (int i = 0; i < n; ++i) {
             const OskPlacement &box = placed[i];
-            if (box.index < 0 || box.index >= count || (focus_id_ == kOsk + box.index) != (pass == 1)) {
+            if (box.index < 0 || box.index >= count) {
+                continue;
+            }
+            const int id = kOsk + box.index;
+            const bool focused_key = focus_id_ == id;
+            if (pass == 0 && focused_key) {
+                push_hot(box.x, box.y, box.w, box.h, id);
+                push_focus(id);
+                continue;
+            }
+            if (focused_key != (pass == 1)) {
                 continue;
             }
             const OskKey &key = keys[box.index];
             const bool shifted = osk_shift_ && key.kind == OskKind::Text && key.shifted != nullptr;
             const char *label = shifted ? key.shifted : key.label;
-            const bool primary = (key.kind == OskKind::Shift && osk_shift_) || focus_id_ == kOsk + box.index;
-            button(cr, box.x, box.y, box.w, box.h, label, kOsk + box.index, primary);
+            const bool primary = (key.kind == OskKind::Shift && osk_shift_) || focused_key;
+            const std::size_t focus_before = next_focus_.size();
+            const std::size_t hot_before = next_hot_.size();
+            button(cr, box.x, box.y, box.w, box.h, label, id, primary);
+            if (pass == 1) {
+                // Already listed in pass 0; drop the repeat button() added.
+                next_focus_.resize(focus_before);
+                next_hot_.resize(hot_before);
+            }
         }
     }
     cairo_restore(cr);
