@@ -2847,4 +2847,63 @@ void Shell::run_review_checks()
             }
         }
     }
+
+    // Review nov28 #1: on the on-screen keyboard, D-pad Right from the
+    // focused key goes to the next key, not to the dialog buttons.
+    {
+        close_dialog();
+        dialog_ = Dialog::NewCity;
+        new_page_ = 0;
+        field_a_.clear();
+        osk_latched_ = true;
+        focus_id_ = kOsk + 0; // q
+        render();
+        apply_pad_direction(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        if (focus_id_ != kOsk + 1) {
+            fail("D-pad Right from q on the keyboard went to focus " + std::to_string(focus_id_) + ", not w");
+            return;
+        }
+        render();
+        apply_pad_direction(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        if (focus_id_ != kOsk + 0) {
+            fail("D-pad Left from w on the keyboard went to focus " + std::to_string(focus_id_) + ", not q");
+            return;
+        }
+        osk_latched_ = false;
+        close_dialog();
+    }
+
+    // Review nov28 #15: a new speed note replaces the last one.
+    {
+        toasts_.clear();
+        const auto now = std::chrono::steady_clock::now();
+        shown_message_ = "Speed: Medium";
+        hint_until_ = now + std::chrono::seconds(3);
+        sync_toasts(now);
+        shown_message_ = "Speed: Fast";
+        hint_until_ = now + std::chrono::seconds(4);
+        sync_toasts(now);
+        int speed_toasts = 0;
+        for (const Toast &toast : toasts_) {
+            speed_toasts += toast.text.rfind("Speed: ", 0) == 0 ? 1 : 0;
+        }
+        if (speed_toasts != 1 || toasts_.empty() || toasts_.back().text != "Speed: Fast") {
+            fail("speed notes stacked: " + std::to_string(speed_toasts) + " speed toasts");
+            return;
+        }
+        toasts_.clear();
+    }
+
+    // Review nov28 #6: a disaster that cannot start only closes, and its
+    // hint does not offer "A cancels".
+    if (!session_.meltdown_unavailable().empty()) {
+        dialog_ = Dialog::Disaster;
+        disaster_ = Action::Meltdown;
+        focus_id_ = kCancel;
+        if (!dialog_only_closes() || dialog_title_hint().find("cancels") != std::string::npos) {
+            fail("the blocked Meltdown dialog still says it cancels: " + dialog_title_hint());
+            return;
+        }
+        close_dialog();
+    }
 }

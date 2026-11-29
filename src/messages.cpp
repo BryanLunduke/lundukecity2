@@ -29,8 +29,8 @@ const char *kMessages[] = {
     "Police departments need funding.",
     "Fire reported.",
     "A monster has been sighted.",
-    "A tornado has been reported.",
-    "An earthquake has been reported.",
+    "Tornado reported.",
+    "Earthquake reported.",
     "A plane has crashed.",
     "A ship has wrecked.",
     "A train has crashed.",
@@ -144,6 +144,10 @@ const char *kDisasters[] = {
     "Fire reported.",
     "Fire spreading. Send help.",
     "A monster has been sighted.",
+    // Review nov28 #17: the same "<what> reported." form as Fire and
+    // Flooding. The old wording stays listed for notices in older saves.
+    "Tornado reported.",
+    "Earthquake reported.",
     "A tornado has been reported.",
     "An earthquake has been reported.",
     "A plane has crashed.",
@@ -172,7 +176,8 @@ bool notice_is_disaster(const std::string &text)
 
 bool notice_shakes(const std::string &text)
 {
-    return text == "An earthquake has been reported." || text == "An explosion has been detected.";
+    return text == "Earthquake reported." || text == "An earthquake has been reported." ||
+           text == "An explosion has been detected.";
 }
 
 int notice_mark(const std::string &text)

@@ -379,6 +379,19 @@ void round_dialog_rect(cairo_t *cr, double x, double y, double w, double h, doub
 }
 
 // Pale outline for the road key swatch so it reads on dark and light keys.
+// Review nov28 #16: a focused text field gets the same orange ring as a
+// focused button, so a pad player can see the D-pad has reached it.
+static void field_focus_ring(cairo_t *cr, double x, double y, double w, double h)
+{
+    const double gap = 3.0;
+    cairo_save(cr);
+    round_dialog_rect(cr, x - gap, y - gap, w + 2.0 * gap, h + 2.0 * gap, 3.0 + gap);
+    cairo_set_source_rgb(cr, theme::kFocusR, theme::kFocusG, theme::kFocusB);
+    cairo_set_line_width(cr, 3.0);
+    cairo_stroke(cr);
+    cairo_restore(cr);
+}
+
 static void road_key_outline(cairo_t *cr, double x, double y, double w, double h)
 {
     cairo_save(cr);
@@ -518,6 +531,12 @@ void Shell::button(cairo_t *cr, double x, double y, double w, double h, const ch
     const TextMetrics metrics = measure_text(cr, ui_font(), plain, -1);
     const double tx = x + (w - metrics.width) / 2.0;
     const double ty = y + (h - metrics.height) / 2.0;
+    if (!enabled) {
+        // A greyed chrome button reads as unavailable, the same dim ink the
+        // dialog buttons use (review nov28 #3: Classic editor Undo/Redo).
+        paint_mnemonic(cr, ui_font(), label, tx, ty, mnemonics_on(), 0.50, 0.49, 0.47);
+        return;
+    }
     const bool light = primary;
     paint_mnemonic(cr, ui_font(), label, tx, ty, mnemonics_on(), light ? 1 : theme::kTextR, light ? 1 : theme::kTextG,
                    light ? 1 : theme::kTextB);
@@ -581,7 +600,10 @@ void Shell::frame_panel(cairo_t *cr, double x, double y, double w, double h, con
         const double kTitleBand = dp(40);
         const TextMetrics title_metrics = measure_text(cr, title_font(), title, static_cast<int>(w - 24));
         const double title_y = y + std::max(rim, (kTitleBand - title_metrics.height) / 2.0);
-        const bool title_hint = gamepad_nav_ || deck_ || touch_used_;
+        // How to play only closes; the button strip already says "A Close,
+        // B Close", so its title skips the same words (review nov28 note).
+        const bool title_hint =
+            (gamepad_nav_ || deck_ || touch_used_) && !(dialog_ == Dialog::HowToPlay && hint_h_ > 0);
         const std::string hint = title_hint ? dialog_title_hint() : std::string();
         const TextMetrics hint_metrics = hint.empty() ? TextMetrics{} : measure_text(cr, ui_font(), hint, -1);
         const TitleBand band = title_band(w, rim, title_metrics.width, hint_metrics.width, !hint.empty());
@@ -624,7 +646,8 @@ void Shell::frame_panel(cairo_t *cr, double x, double y, double w, double h, con
     const double kTitleBand = dp(40);
     const TextMetrics title_metrics = measure_text(cr, title_font(), title, static_cast<int>(w - 24));
     const double title_y = y + std::max(rim, (kTitleBand - title_metrics.height) / 2.0);
-    const bool title_hint = gamepad_nav_ || deck_ || touch_used_;
+    const bool title_hint =
+        (gamepad_nav_ || deck_ || touch_used_) && !(dialog_ == Dialog::HowToPlay && hint_h_ > 0);
     const std::string hint = title_hint ? dialog_title_hint() : std::string();
     const TextMetrics hint_metrics = hint.empty() ? TextMetrics{} : measure_text(cr, ui_font(), hint, -1);
     const TitleBand band = title_band(w, rim, title_metrics.width, hint_metrics.width, !hint.empty());
@@ -653,17 +676,36 @@ void Shell::draw_osk(cairo_t *cr, double x, double y, double w, double max_h)
     // #7); the focused key is drawn last so its neighbours do not cover it.
     cairo_rectangle(cr, x - 6, y - 6, w + 12, max_h + 12);
     cairo_clip(cr);
+    // The D-pad walks keys in layout order (review nov28 #1). The focused key
+    // still joins the focus list in its layout slot; only its paint waits.
     for (int pass = 0; pass < 2; ++pass) {
         for (int i = 0; i < n; ++i) {
             const OskPlacement &box = placed[i];
-            if (box.index < 0 || box.index >= count || (focus_id_ == kOsk + box.index) != (pass == 1)) {
+            if (box.index < 0 || box.index >= count) {
+                continue;
+            }
+            const int id = kOsk + box.index;
+            const bool focused_key = focus_id_ == id;
+            if (pass == 0 && focused_key) {
+                push_hot(box.x, box.y, box.w, box.h, id);
+                push_focus(id);
+                continue;
+            }
+            if (focused_key != (pass == 1)) {
                 continue;
             }
             const OskKey &key = keys[box.index];
             const bool shifted = osk_shift_ && key.kind == OskKind::Text && key.shifted != nullptr;
             const char *label = shifted ? key.shifted : key.label;
-            const bool primary = (key.kind == OskKind::Shift && osk_shift_) || focus_id_ == kOsk + box.index;
-            button(cr, box.x, box.y, box.w, box.h, label, kOsk + box.index, primary);
+            const bool primary = (key.kind == OskKind::Shift && osk_shift_) || focused_key;
+            const std::size_t focus_before = next_focus_.size();
+            const std::size_t hot_before = next_hot_.size();
+            button(cr, box.x, box.y, box.w, box.h, label, id, primary);
+            if (pass == 1) {
+                // Already listed in pass 0; drop the repeat button() added.
+                next_focus_.resize(focus_before);
+                next_hot_.resize(hot_before);
+            }
         }
     }
     cairo_restore(cr);
@@ -780,9 +822,11 @@ void Shell::draw_menu_dropdown(cairo_t *cr)
         }
     }
     double avail = std::max(80.0, static_cast<double>(win_h_ - menu_h_ - 4));
-    if (deck_) {
-        const double bars = static_cast<double>(status_h_);
-        avail = std::max(120.0, static_cast<double>(win_h_ - menu_h_) - bars - 4.0);
+    // Review nov28 #8: the handheld button strip (hint_h_) is taller than
+    // the status bar, so a long menu ended under "A Choose  B Close".
+    const double bottom_bars = static_cast<double>(std::max(status_h_, hint_h_));
+    if (deck_ || hint_h_ > 0) {
+        avail = std::max(120.0, static_cast<double>(win_h_ - menu_h_) - bottom_bars - 4.0);
     }
     const int label_h = measure_text(cr, menu_font(), "Ag", -1).height;
     menu_table::MenuPitch pitch =
@@ -844,7 +888,8 @@ void Shell::draw_menu_dropdown(cairo_t *cr)
         visible_bottom = y + h;
     }
     double drop_h = content_h <= avail + 0.5 ? content_h : std::min(avail, visible_bottom - menu_h_ + 4.0);
-    const double max_drop = std::max(80.0, static_cast<double>(win_h_ - menu_h_ - 4));
+    const double max_drop =
+        std::max(80.0, static_cast<double>(win_h_ - menu_h_ - 4) - ((deck_ || hint_h_ > 0) ? bottom_bars : 0.0));
     if (drop_h > max_drop) {
         drop_h = max_drop;
     }
@@ -1014,7 +1059,9 @@ void Shell::draw_menu_dropdown(cairo_t *cr)
         if (bound_act >= 0) {
             accel_shown = chord_label(binds_.key[bound_act]);
         }
-        if (!accel_shown.empty() && !gamepad_nav_) {
+        // Keyboard shortcuts only where a keyboard is in play: not on a pad,
+        // nor on a Deck driven by touch or trackpad (review nov28 #5).
+        if (!accel_shown.empty() && mnemonics_allowed()) {
             const TextMetrics accel = measure_text(cr, menu_font(), accel_shown, -1);
             const double accel_pad = menu_scrolls ? 22.0 : 12.0;
             paint_text(cr, menu_font(), accel_shown, drop_x + drop_w - accel.width - accel_pad, y + pitch.text_dy,
@@ -1248,7 +1295,9 @@ void Shell::draw_dialog(cairo_t *cr)
     text_spans_.clear();
     // Dialogs stay above the status line. Centering them in the full window
     // let a tall Load City panel cover "Funds" and the city name.
-    const double band_h = std::max(1.0, static_cast<double>(win_h_ - status_h_));
+    // On a handheld the button strip (hint_h_) is the bottom bar; a tall
+    // Controls page covered "A Close  B Close" (review nov28 #9).
+    const double band_h = std::max(1.0, static_cast<double>(win_h_ - std::max(status_h_, hint_h_)));
     const double large_w = std::min(static_cast<double>(dp(860)), std::max(1.0, win_w_ - 2.0 * margin));
     const double large_h = std::min(static_cast<double>(dp(640)), std::max(1.0, band_h - 2.0 * margin));
     auto buttons_at = [&](double px, double pw, double by, const std::vector<std::pair<const char *, int>> &buttons,
@@ -1675,11 +1724,10 @@ void Shell::draw_dialog(cairo_t *cr)
             question = "Cause a nuclear meltdown?";
             detail = "A nuclear plant will melt down. This cannot be undone.";
         }
-        std::string blocked;
+        // makeMeltdown only finds a full Nuclear Plant. Without one the
+        // Start button used to do nothing and still mark the city changed.
+        const std::string blocked = disaster_blocked();
         if (disaster_ == Action::Meltdown) {
-            // makeMeltdown only finds a full Nuclear Plant. Without one the
-            // Start button used to do nothing and still mark the city changed.
-            blocked = session_.meltdown_unavailable();
             if (!blocked.empty()) {
                 question = "This disaster cannot start right now.";
                 detail = blocked.c_str();
@@ -1693,7 +1741,6 @@ void Shell::draw_dialog(cairo_t *cr)
             title = row.title;
             question = row.question;
             detail = row.detail;
-            blocked = session_.event_unavailable(kind);
             if (!blocked.empty()) {
                 question = "This disaster cannot start right now.";
                 detail = blocked.c_str();
@@ -1782,6 +1829,9 @@ void Shell::draw_dialog(cairo_t *cr)
             stroke_rect(cr, x + margin, field_y, dw - 2 * margin, dp(36), theme::kMenuFrameR, theme::kMenuFrameG,
                         theme::kMenuFrameB);
             push_hot(x + margin, field_y, dw - 2 * margin, dp(36), kFieldName);
+            if (focus_id_ == kFieldName) {
+                field_focus_ring(cr, x + margin, field_y, dw - 2 * margin, dp(36));
+            }
             paint_text(cr, body_font(), field_a_.empty() ? " " : field_a_, x + margin + dp(8), field_y + dp(8),
                        theme::kTextR, theme::kTextG, theme::kTextB, static_cast<int>(dw - 2 * margin - dp(16)));
             const bool name_editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -1864,6 +1914,9 @@ void Shell::draw_dialog(cairo_t *cr)
             }
             push_hot(seed_x, seed_y, seed_w, dp(32), kFieldSeed);
             push_focus(kFieldSeed);
+            if (focus_id_ == kFieldSeed) {
+                field_focus_ring(cr, seed_x, seed_y, seed_w, dp(32));
+            }
             // One line, clipped to the box. A long seed used to wrap onto
             // the error line under the field.
             {
@@ -2192,6 +2245,9 @@ void Shell::draw_dialog(cairo_t *cr)
                     theme::kMenuFrameB);
         push_hot(x + margin, field_y, dw - 2 * margin, dp(36), kFieldName);
         push_focus(kFieldName);
+        if (focus_id_ == kFieldName) {
+            field_focus_ring(cr, x + margin, field_y, dw - 2 * margin, dp(36));
+        }
         paint_text(cr, body_font(), field_a_, x + margin + dp(8), field_y + dp(8), theme::kTextR, theme::kTextG,
                    theme::kTextB, static_cast<int>(dw - 2 * margin - dp(16)));
         const bool rename_editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -2234,6 +2290,9 @@ void Shell::draw_dialog(cairo_t *cr)
                     theme::kMenuFrameB);
         push_hot(x + margin, field_y, dw - 2 * margin, dp(36), kFieldName);
         push_focus(kFieldName);
+        if (focus_id_ == kFieldName) {
+            field_focus_ring(cr, x + margin, field_y, dw - 2 * margin, dp(36));
+        }
         paint_text(cr, body_font(), field_a_, x + margin + dp(8), field_y + dp(8), theme::kTextR, theme::kTextG,
                    theme::kTextB, static_cast<int>(dw - 2 * margin - dp(16)));
         const bool editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -2510,7 +2569,7 @@ void Shell::draw_dialog(cairo_t *cr)
         const ControlsPadNames pad_names = controls_pad_names();
         const std::vector<HowToPlaySection> sections = how_to_play_sections(deck_ || gamepad_nav_ ? &pad_names : nullptr);
         const double width = message_width(win_w_, margin, dp(400), std::max(static_cast<double>(dp(880)), win_w_ - 2 * margin));
-        const double inner = width - 2 * margin;
+        double inner = width - 2 * margin;
         const double head_gap = dp(4);
         const double col_gap = dp(24);
         const double avail = std::max(1.0, band_h - 2.0 * margin);
@@ -2557,6 +2616,16 @@ void Shell::draw_dialog(cairo_t *cr)
         }
         if (chrome + body_h > avail) {
             section_gap = dp(6);
+            if (split) {
+                cut = best_cut(section_gap);
+            }
+            body_h = body_for(split, section_gap, cut);
+        }
+        // Review nov28 #7: text that will scroll is laid out beside the
+        // scroll bar, not under it, and ends above the "More" mark.
+        const double track_room = std::max(4.0, static_cast<double>(dp(6))) + dp(6);
+        if (chrome + body_h > avail) {
+            inner -= track_room;
             if (split) {
                 cut = best_cut(section_gap);
             }
@@ -2616,8 +2685,10 @@ void Shell::draw_dialog(cairo_t *cr)
             if (howto_scroll_ < howto_scroll_max_) {
                 const char *more = "More";
                 const TextMetrics more_m = measure_text(cr, tag_font(), more, -1);
-                const double mx = panel.x + panel.w - margin - track_w - dp(8) - more_m.width;
-                const double my = body_bottom - more_m.height - dp(2);
+                // On the button row, left of Close, so it never covers a
+                // line of the text (review nov28 #7).
+                const double mx = panel.x + margin + dp(6);
+                const double my = panel.y + panel.h - margin - buttons_h + (buttons_h - more_m.height) / 2.0;
                 fill(cr, mx - dp(6), my - dp(2), more_m.width + dp(12), more_m.height + dp(4), theme::kMenuBgR,
                      theme::kMenuBgG, theme::kMenuBgB);
                 paint_text(cr, tag_font(), more, mx, my, 0.45, 0.04, 0.02, -1);
@@ -2784,6 +2855,9 @@ void Shell::draw_dialog(cairo_t *cr)
             stroke_rect(cr, x + 16, name_y, dw - 32, name_h, theme::kMenuFrameR, theme::kMenuFrameG, theme::kMenuFrameB);
             push_hot(x + 16, name_y, dw - 32, name_h, kFieldName);
             push_focus(kFieldName);
+            if (focus_id_ == kFieldName) {
+                field_focus_ring(cr, x + 16, name_y, dw - 32, name_h);
+            }
             paint_text(cr, body_font(), field_a_, x + 24, name_y + dp(8), theme::kTextR, theme::kTextG, theme::kTextB,
                        static_cast<int>(dw - 48));
             const bool save_editing = focus_id_ == kFieldName || (focus_id_ >= kOsk && focus_id_ < kOsk + 64);
@@ -3035,7 +3109,18 @@ void Shell::draw_dialog(cairo_t *cr)
                     column[std::min(section.side, grid - 1)].push_back(&section);
                 }
             }
-            auto section_block = [&](const ControlsSection &section, double x, double y, double w, int columns) {
+            // Review nov28 #18: one key-chip width per column, so a section
+            // with short keys (New City window) lines up with its neighbours
+            // and a two-run list (Tool keys) uses the same chips in both runs.
+            auto widest_key = [&](const ControlsSection &section) {
+                double key = 0;
+                for (const ControlsRow &row : section.rows) {
+                    key = std::max(key, static_cast<double>(measure_text(cr, bold_font(), row.key, -1).width));
+                }
+                return key;
+            };
+            auto section_block = [&](const ControlsSection &section, double x, double y, double w, int columns,
+                                     double shared_key) {
                 double cy = y;
                 const double head_h = line_height(bold_font(), section.heading, w);
                 if (paint) {
@@ -3051,11 +3136,7 @@ void Shell::draw_dialog(cairo_t *cr)
                 for (int c = 0; c < columns; ++c) {
                     const int begin = c * per;
                     const int end = std::min(count, begin + per);
-                    double key_w = 0;
-                    for (int i = begin; i < end; ++i) {
-                        key_w = std::max(key_w, static_cast<double>(
-                                                    measure_text(cr, bold_font(), section.rows[static_cast<std::size_t>(i)].key, -1).width));
-                    }
+                    double key_w = std::max(shared_key, widest_key(section));
                     key_w = std::min(key_w + 2 * chip_pad, sub_w * 0.5);
                     const double sx = x + c * (sub_w + sub_gap);
                     const double action_x = sx + key_w + dp(10);
@@ -3132,6 +3213,8 @@ void Shell::draw_dialog(cairo_t *cr)
                                 at = end + 1;
                             }
                         }
+                        // Both runs share the widest chip (review nov28 #18).
+                        key_w = std::max(key_w, widest_key(*section));
                         const double sub = key_w + 2 * chip_pad + dp(10) + word_w + dp(4);
                         need = std::max(need, sub * runs + sub_gap * (runs - 1));
                     }
@@ -3149,17 +3232,21 @@ void Shell::draw_dialog(cairo_t *cr)
             for (int c = 0; c < grid; ++c) {
                 double cy = y0;
                 const double this_w = widths[c];
+                double column_key = 0;
+                for (const ControlsSection *section : column[c]) {
+                    column_key = std::max(column_key, widest_key(*section));
+                }
                 for (const ControlsSection *section : column[c]) {
                     // The long tool-key list gets two runs in its own column
                     // so it fits without scrolling on a laptop window.
                     const int runs = section->side == 2 && section->rows.size() > 12 ? 2 : 1;
-                    cy += section_block(*section, col_x, cy, this_w, runs) + section_gap;
+                    cy += section_block(*section, col_x, cy, this_w, runs, column_key) + section_gap;
                 }
                 col_x += this_w + col_gap;
                 y = std::max(y, cy);
             }
             for (const ControlsSection *section : band) {
-                y += section_block(*section, x0, y, inner, split ? 4 : 2) + section_gap;
+                y += section_block(*section, x0, y, inner, split ? 4 : 2, 0.0) + section_gap;
             }
             return std::max(0.0, y - y0 - section_gap);
         };
@@ -4804,10 +4891,22 @@ void Shell::draw(cairo_t *cr)
         if (goal_bottom > 0 && sx < goal_right && sx + sw > goal_left && sy < goal_bottom) {
             sy = goal_bottom + dp(6);
         }
-        fill(cr, sx + 2, sy + 2, sw, sh, 0, 0, 0);
-        fill(cr, sx, sy, sw, sh, 1, 1, 0.33);
-        stroke_rect(cr, sx, sy, sw, sh, 0, 0, 0);
-        paint_text(cr, bold_font(), stamp, sx + dp(8), sy + dp(4), 0, 0, 0, -1);
+        if (slate_ || handheld_) {
+            // Review nov28 #12: a Slate chip like the HUD around it (dark
+            // face, slate edge, gold words), not the classic yellow box.
+            round_dialog_rect(cr, sx, sy, sw, sh, dp(6));
+            cairo_set_source_rgba(cr, 0x1E / 255.0, 0x26 / 255.0, 0x31 / 255.0, 0.92);
+            cairo_fill_preserve(cr);
+            cairo_set_source_rgb(cr, 0x3A / 255.0, 0x46 / 255.0, 0x58 / 255.0);
+            cairo_set_line_width(cr, 1.0);
+            cairo_stroke(cr);
+            paint_text(cr, bold_font(), stamp, sx + dp(8), sy + dp(5), 0xF2 / 255.0, 0xC1 / 255.0, 0x4E / 255.0, -1);
+        } else {
+            fill(cr, sx + 2, sy + 2, sw, sh, 0, 0, 0);
+            fill(cr, sx, sy, sw, sh, 1, 1, 0.33);
+            stroke_rect(cr, sx, sy, sw, sh, 0, 0, 0);
+            paint_text(cr, bold_font(), stamp, sx + dp(8), sy + dp(4), 0, 0, 0, -1);
+        }
     }
     if (dialog_ != Dialog::None) {
         draw_dialog(cr);
@@ -4956,9 +5055,23 @@ void Shell::draw(cairo_t *cr)
 
 bool Shell::dialog_only_closes() const
 {
+    // A disaster that cannot start shows only Close; its hints say so too
+    // (review nov28 #6).
     return dialog_ == Dialog::Graphs || dialog_ == Dialog::Evaluation || dialog_ == Dialog::Query ||
            dialog_ == Dialog::About || dialog_ == Dialog::Info || dialog_ == Dialog::LoadError ||
-           dialog_ == Dialog::SaveError || dialog_ == Dialog::HowToPlay;
+           dialog_ == Dialog::SaveError || dialog_ == Dialog::HowToPlay ||
+           (dialog_ == Dialog::Disaster && !disaster_blocked().empty());
+}
+
+std::string Shell::disaster_blocked() const
+{
+    if (disaster_ == Action::Meltdown) {
+        return session_.meltdown_unavailable();
+    }
+    if (menu_table::city_event_index(disaster_) >= 0) {
+        return session_.event_unavailable(static_cast<city_events::Kind>(menu_table::city_event_index(disaster_)));
+    }
+    return std::string();
 }
 
 bool Shell::focus_is_slider() const
@@ -5175,6 +5288,16 @@ void Shell::sync_toasts(std::chrono::steady_clock::time_point now)
                     toasts_.back().jump_kind = mayor_note_kind_;
                 }
             } else {
+                // Review nov28 #15: a new speed note replaces the last one
+                // ("Speed: Medium" then "Speed: Fast" stacked two high).
+                auto speed_note = [](const std::string &text) {
+                    return text.rfind("Speed: ", 0) == 0 || text == "Paused." || text.rfind("Paused. ", 0) == 0;
+                };
+                if (speed_note(shown_message_)) {
+                    toasts_.erase(std::remove_if(toasts_.begin(), toasts_.end(),
+                                                 [&](const Toast &old) { return speed_note(old.text); }),
+                                  toasts_.end());
+                }
                 const bool disaster = notice_is_disaster(shown_message_);
                 const int jump = mayor_note_is(shown_message_) ? mayor_note_kind_ : -1;
                 Toast toast{shown_message_, disaster, until, jump, toast_priority_for(shown_message_, disaster)};
@@ -5218,6 +5341,12 @@ void Shell::draw_toasts(cairo_t *cr, std::chrono::steady_clock::time_point now)
     notice_bar_h_ = 0;
     const bool sticky = notice_sticky_ && !notice_text_.empty();
     if ((toasts_.empty() && !sticky) || view_w_ < dp(64) || view_h_ < dp(48)) {
+        return;
+    }
+    // Review nov28 #10: a modal window covers the map, and the toasts drawn
+    // under it peeked out half-hidden beside it. They wait off screen; the
+    // Messages window keeps every alert. The Welcome card keeps them.
+    if (dialog_ != Dialog::None && dialog_ != Dialog::Welcome) {
         return;
     }
     // Bottom-right of the map, clear of the scroll bars, stacking upward:
@@ -7370,6 +7499,7 @@ void Shell::draw_handheld_hud(cairo_t *cr)
                 push_hot(bx, top, col, demand_chip_h, kDemandMeter + i);
             }
         }
+        bool goal_second_row = false;
         if (goal_w > 0.0) {
             // Beside the demand chip when it fits, else on a row of its own
             // under the pills, cut to the room left of the minimap.
@@ -7377,6 +7507,7 @@ void Shell::draw_handheld_hud(cairo_t *cr)
             double gy = top;
             double room = mini_x_ - dp(16) - gx;
             if (room < goal_w && room < dp(220)) {
+                goal_second_row = true;
                 gx = dp(10);
                 gy = top + demand_chip_h + dp(6);
                 room = mini_x_ - dp(16) - gx;
@@ -7389,16 +7520,20 @@ void Shell::draw_handheld_hud(cairo_t *cr)
             slate_text(cr, bold_font(), shown, gx + goal_pad, ty, kSlateInk);
         }
         const CitySession::CrisisReport crisis = session_.crisis_report();
-        if (!crisis.text.empty()) {
+        // Review nov28 #13: an open window (the Inspect card) leaves the map
+        // to its own highlight; the chip sat on the building being read and
+        // cannot be tapped under the modal anyway.
+        if (!crisis.text.empty() && dialog_ == Dialog::None) {
             const double alert_pad = dp(10);
             const std::string alert = crisis.text;
             const double needed = measure_text(cr, bold_font(), alert, -1).width + alert_pad * 2;
             double ax = dp(10);
             double ay = top + demand_chip_h + dp(6);
-            if (goal_w > 0.0) {
+            if (goal_second_row) {
                 // Sit under the goal chip when that chip already took the
-                // second row, else under the demand chip.
-                ay = top + demand_chip_h + dp(6);
+                // second row, else under the demand chip. Both branches
+                // used to pick the second row, so the two chips overlapped.
+                ay += chip_h + dp(6);
             }
             const double room = mini_x_ - dp(16) - ax;
             const double aw = std::min(needed, std::max(room, static_cast<double>(dp(80))));

@@ -118,11 +118,14 @@ int main()
     book.taxes_known = true;
     book.road_note = "cut to 40% because taxes ($100) plus the $50 on hand cannot cover 100%";
     const BudgetCopy collected = budget_copy(book, true);
-    expect_has(collected.taxes, "Taxes collected:");
+    expect_has(collected.taxes, "Taxes due:");
     expect(collected.tax_title == "Tax rate", collected.tax_title);
     expect_has(collected.closing_note, "collected when the window closes");
     expect_has(collected.road, "cut to 40%");
-    expect_has(collected.cash_flow, "Collected cash flow:");
+    expect_has(collected.cash_flow, "Cash flow due:");
+    expect_has(collected.closing_note, "count toward the new year");
+    expect_has(collected.previous_funds, "Funds now:");
+    expect_has(collected.current_funds, "After collecting:");
 
     expect(save_changes_question(SavePromptKind::Quit, "Harbor") ==
                "Save changes to \"Harbor\" before quitting?",

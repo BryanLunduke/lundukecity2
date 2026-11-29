@@ -63,6 +63,15 @@
 
 namespace {
 
+// Keeps an edge-scroll step only when the stick leans the same way.
+double pad_edge_push(double step, double stick)
+{
+    if (step == 0.0 || stick == 0.0 || (step > 0.0) != (stick > 0.0)) {
+        return 0.0;
+    }
+    return step;
+}
+
 #ifndef _WIN32
 volatile std::sig_atomic_t g_terminate = 0;
 
@@ -1538,6 +1547,13 @@ void Shell::loop()
             const double local_y = pointer_y_ - safe_y;
             if (map_.edge_scroll(local_x, local_y, static_cast<int>(safe_w), static_cast<int>(safe_h), elapsed, dx,
                                  dy)) {
+                if (pad_dragging_) {
+                    // A pad stroke scrolls only while the stick still pushes
+                    // toward that edge (review nov28 #2). A resting cursor at
+                    // the edge with A held must not keep growing the line.
+                    dx = pad_edge_push(dx, stick_x_);
+                    dy = pad_edge_push(dy, stick_y_);
+                }
                 scroll_x_ += dx;
                 scroll_y_ += dy;
                 clamp_scroll();
