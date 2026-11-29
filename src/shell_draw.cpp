@@ -803,9 +803,11 @@ void Shell::draw_menu_dropdown(cairo_t *cr)
         }
     }
     double avail = std::max(80.0, static_cast<double>(win_h_ - menu_h_ - 4));
-    if (deck_) {
-        const double bars = static_cast<double>(status_h_);
-        avail = std::max(120.0, static_cast<double>(win_h_ - menu_h_) - bars - 4.0);
+    // Review nov28 #8: the handheld button strip (hint_h_) is taller than
+    // the status bar, so a long menu ended under "A Choose  B Close".
+    const double bottom_bars = static_cast<double>(std::max(status_h_, hint_h_));
+    if (deck_ || hint_h_ > 0) {
+        avail = std::max(120.0, static_cast<double>(win_h_ - menu_h_) - bottom_bars - 4.0);
     }
     const int label_h = measure_text(cr, menu_font(), "Ag", -1).height;
     menu_table::MenuPitch pitch =
@@ -867,7 +869,8 @@ void Shell::draw_menu_dropdown(cairo_t *cr)
         visible_bottom = y + h;
     }
     double drop_h = content_h <= avail + 0.5 ? content_h : std::min(avail, visible_bottom - menu_h_ + 4.0);
-    const double max_drop = std::max(80.0, static_cast<double>(win_h_ - menu_h_ - 4));
+    const double max_drop =
+        std::max(80.0, static_cast<double>(win_h_ - menu_h_ - 4) - ((deck_ || hint_h_ > 0) ? bottom_bars : 0.0));
     if (drop_h > max_drop) {
         drop_h = max_drop;
     }
