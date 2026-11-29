@@ -549,6 +549,8 @@ inline bool digest_notable(const std::string &text)
         "Fire reported", "Fire spreading", "monster",  "tornado",       "earthquake", "crashed",
         "wrecked",       "explosion",      "Flooding", "meltdown",      "Riots",      "Firebombing",
         "reached",       "Scenario won",   "Scenario lost", "Blackouts", "out of funds",
+        // Review nov28 #17: "Tornado reported." / "Earthquake reported."
+        "Tornado",       "Earthquake",
     };
     for (const char *key : keys) {
         if (text.find(key) != std::string::npos) {
@@ -692,7 +694,7 @@ inline bool digest_line_is_bad(const std::string &text)
         "explosion",     "Flooding",      "meltdown",     "Riots",       "Firebombing",   "Scenario lost",
         "Blackouts",     "Brownouts",     "out of funds", "needed",      "demand",        "too high",
         "deteriorating", "need funding",  "Unemployment", "Traffic jams", "Heavy traffic", "very high",
-        "needs a",       "needs an",      "Build a power plant",
+        "needs a",       "needs an",      "Build a power plant", "Tornado", "Earthquake",
         // Release nov24 #9: City 2's own bad news. The good-news lines
         // ("caught the lion", "Autonomous Zone has ended", "back behind
         // bars") must not match.
