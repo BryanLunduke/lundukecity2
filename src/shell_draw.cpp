@@ -4857,10 +4857,22 @@ void Shell::draw(cairo_t *cr)
         if (goal_bottom > 0 && sx < goal_right && sx + sw > goal_left && sy < goal_bottom) {
             sy = goal_bottom + dp(6);
         }
-        fill(cr, sx + 2, sy + 2, sw, sh, 0, 0, 0);
-        fill(cr, sx, sy, sw, sh, 1, 1, 0.33);
-        stroke_rect(cr, sx, sy, sw, sh, 0, 0, 0);
-        paint_text(cr, bold_font(), stamp, sx + dp(8), sy + dp(4), 0, 0, 0, -1);
+        if (slate_ || handheld_) {
+            // Review nov28 #12: a Slate chip like the HUD around it (dark
+            // face, slate edge, gold words), not the classic yellow box.
+            round_dialog_rect(cr, sx, sy, sw, sh, dp(6));
+            cairo_set_source_rgba(cr, 0x1E / 255.0, 0x26 / 255.0, 0x31 / 255.0, 0.92);
+            cairo_fill_preserve(cr);
+            cairo_set_source_rgb(cr, 0x3A / 255.0, 0x46 / 255.0, 0x58 / 255.0);
+            cairo_set_line_width(cr, 1.0);
+            cairo_stroke(cr);
+            paint_text(cr, bold_font(), stamp, sx + dp(8), sy + dp(5), 0xF2 / 255.0, 0xC1 / 255.0, 0x4E / 255.0, -1);
+        } else {
+            fill(cr, sx + 2, sy + 2, sw, sh, 0, 0, 0);
+            fill(cr, sx, sy, sw, sh, 1, 1, 0.33);
+            stroke_rect(cr, sx, sy, sw, sh, 0, 0, 0);
+            paint_text(cr, bold_font(), stamp, sx + dp(8), sy + dp(4), 0, 0, 0, -1);
+        }
     }
     if (dialog_ != Dialog::None) {
         draw_dialog(cr);
