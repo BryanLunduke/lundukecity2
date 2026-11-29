@@ -5242,6 +5242,16 @@ void Shell::sync_toasts(std::chrono::steady_clock::time_point now)
                     toasts_.back().jump_kind = mayor_note_kind_;
                 }
             } else {
+                // Review nov28 #15: a new speed note replaces the last one
+                // ("Speed: Medium" then "Speed: Fast" stacked two high).
+                auto speed_note = [](const std::string &text) {
+                    return text.rfind("Speed: ", 0) == 0 || text == "Paused." || text.rfind("Paused. ", 0) == 0;
+                };
+                if (speed_note(shown_message_)) {
+                    toasts_.erase(std::remove_if(toasts_.begin(), toasts_.end(),
+                                                 [&](const Toast &old) { return speed_note(old.text); }),
+                                  toasts_.end());
+                }
                 const bool disaster = notice_is_disaster(shown_message_);
                 const int jump = mayor_note_is(shown_message_) ? mayor_note_kind_ : -1;
                 Toast toast{shown_message_, disaster, until, jump, toast_priority_for(shown_message_, disaster)};
