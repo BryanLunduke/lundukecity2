@@ -4929,6 +4929,14 @@ bool Shell::take_bound_key(SDL_Keycode key, int mods)
     return token_is_shadowed(binds_, token);
 }
 
+std::string Shell::line_extend_tag() const
+{
+    // Review2 nov28 #4: a finger on a Deck drags, like a mouse. The pad
+    // wording is for the pad (the same rule as the Graphs hint).
+    return (gamepad_nav_ || (deck_ && !touch_used_)) ? std::string("Hold ") + glyph_for(PadConfirm) + " to extend"
+                                                     : std::string("Drag to extend");
+}
+
 void Shell::sync_pointer_cursor()
 {
     if (gamepad_nav_) {
@@ -5484,8 +5492,7 @@ void Shell::refresh_place_cue()
             // kind) is where the next stroke starts, not a refusal. The end
             // tile of a finished line read "Cannot build here" in red.
             cue.mark = static_cast<int>(PlaceMark::Ready) + 1;
-            cue.tag = (gamepad_nav_ || deck_) ? std::string("Hold ") + glyph_for(PadConfirm) + " to extend"
-                                              : std::string("Drag to extend");
+            cue.tag = line_extend_tag();
         }
     }
     map_.set_cue(cue);

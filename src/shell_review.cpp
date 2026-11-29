@@ -2963,4 +2963,25 @@ void Shell::run_review_checks()
         apply_skin();
         render();
     }
+
+    // Review2 nov28 #4: after a finger drag on a Deck, the line cue says
+    // drag, not the pad's "Hold A".
+    {
+        const bool deck_before = deck_;
+        const bool pad_before = gamepad_nav_;
+        const bool touch_before = touch_used_;
+        deck_ = true;
+        gamepad_nav_ = false;
+        touch_used_ = true;
+        const std::string finger = line_extend_tag();
+        touch_used_ = false;
+        const std::string deck_pad = line_extend_tag();
+        deck_ = deck_before;
+        gamepad_nav_ = pad_before;
+        touch_used_ = touch_before;
+        if (finger != "Drag to extend" || deck_pad.rfind("Hold ", 0) != 0) {
+            fail("the Deck line cue reads \"" + finger + "\" after a finger drag and \"" + deck_pad + "\" on the pad");
+            return;
+        }
+    }
 }

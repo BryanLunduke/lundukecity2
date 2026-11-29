@@ -304,6 +304,7 @@ private:
     void escape_to_inspect();
     std::string context_hint() const;
     std::string dialog_title_hint() const;
+    std::string line_extend_tag() const;
     std::string idle_message() const;
     void set_speed(int speed);
     void toggle_pause();
