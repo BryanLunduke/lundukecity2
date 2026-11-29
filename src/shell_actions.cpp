@@ -3335,9 +3335,15 @@ void Shell::on_hotspot(int id, double x, double y)
             // close for a fingertip. The first tap opens that section at
             // full size; a tap on a full-size slot chooses (Deck review #19).
             const int shown = touch_quick_shown_ >= 0 ? touch_quick_shown_ : tool_index_;
-            if (touch_used_ && handheld_ && !tool_groups::same_section(index, shown)) {
-                touch_quick_shown_ = index;
-                return;
+            if (touch_used_ && handheld_) {
+                // Review2 nov28 #3: a finger on the bar ends the pad's focus
+                // there, so the bar draws the section this tap opens even
+                // after a button press (the pad layout used to ignore it).
+                palette_.set_focus(-1);
+                if (!tool_groups::same_section(index, shown)) {
+                    touch_quick_shown_ = index;
+                    return;
+                }
             }
             touch_quick_shown_ = -1;
             select_tool(index);

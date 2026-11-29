@@ -7557,7 +7557,9 @@ void Shell::draw_handheld_hud(cairo_t *cr)
         const int count = kToolCount;
         int shown_tool = palette_.focus() >= 0 ? palette_.focus() : tool_index_;
         const bool finger_bar = touch_used_ && !gamepad_nav_;
-        if (finger_bar && palette_.focus() < 0 && touch_quick_shown_ >= 0) {
+        // The section a tap opened is drawn in the pad layout too, so the
+        // first tap after a button press is not silent (review2 nov28 #3).
+        if (touch_used_ && palette_.focus() < 0 && touch_quick_shown_ >= 0) {
             shown_tool = touch_quick_shown_;
         }
         if (shoulder_hold_dir_ != 0 && shoulder_preview_ >= 0 && shoulder_preview_ < count) {

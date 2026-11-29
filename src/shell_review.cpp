@@ -2906,4 +2906,61 @@ void Shell::run_review_checks()
         }
         close_dialog();
     }
+
+    // Review2 nov28 #3: after a pad button, the first finger tap on a tool
+    // in another section of the handheld bar opens that section where the
+    // player can see it; the second tap picks the tool.
+    {
+        auto find_hot = [](const std::vector<Hotspot> &hots, int id, double) -> const Hotspot * {
+            for (auto it = hots.rbegin(); it != hots.rend(); ++it) {
+                if (it->id == id) {
+                    return &*it;
+                }
+            }
+            return nullptr;
+        };
+        const bool slate_before = slate_;
+        const int layout_before = layout_pref_;
+        const int tool_before = tool_index_;
+        int residential = -1;
+        for (int i = 0; i < kToolCount; ++i) {
+            if (std::string(kTools[i].name) == "Residential") {
+                residential = i;
+            }
+        }
+        close_dialog();
+        slate_ = true;
+        layout_pref_ = static_cast<int>(layout_mode::Handheld);
+        apply_skin();
+        select_tool(kToolCount - 1); // Inspect
+        gamepad_nav_ = true;
+        touch_used_ = true;
+        palette_.set_focus(-1);
+        render();
+        const Hotspot *narrow = residential >= 0 ? find_hot(hot_, kQuickTool + residential, 0) : nullptr;
+        if (narrow == nullptr) {
+            fail("the handheld bar has no Residential button");
+            return;
+        }
+        const double narrow_w = narrow->w;
+        on_hotspot(kQuickTool + residential, narrow->x + narrow->w / 2.0, narrow->y + narrow->h / 2.0);
+        render();
+        const Hotspot *opened = find_hot(hot_, kQuickTool + residential, 0);
+        if (opened == nullptr || opened->w <= narrow_w + 0.5 || tool_index_ == residential) {
+            fail("after a pad button, a first tap on Residential did not open its section");
+            return;
+        }
+        on_hotspot(kQuickTool + residential, opened->x + opened->w / 2.0, opened->y + opened->h / 2.0);
+        if (tool_index_ != residential) {
+            fail("a second tap on the opened Residential button did not pick it");
+            return;
+        }
+        gamepad_nav_ = false;
+        touch_used_ = false;
+        select_tool(tool_before);
+        slate_ = slate_before;
+        layout_pref_ = layout_before;
+        apply_skin();
+        render();
+    }
 }
