@@ -284,6 +284,13 @@ int main()
         rows[4] != "city2.cty" || rows[5] != "city10.cty") {
         return fail("file list did not put .. first, then folders, then natural names");
     }
+    // Review2 nov28 #6: rows sort by the name they show, not the file name.
+    std::vector<std::string> named = {"San Francisco 1962.cty", "San Francisco.cty", "Bern.CTY", "San Diego.cty"};
+    std::sort(named.begin(), named.end(), file_row_less);
+    if (named[0] != "Bern.CTY" || named[1] != "San Diego.cty" || named[2] != "San Francisco.cty" ||
+        named[3] != "San Francisco 1962.cty") {
+        return fail("file list sorted San Francisco 1962 before San Francisco");
+    }
     if (!file_name_hidden(".git") || file_name_hidden("city.cty")) {
         return fail("dotfile filter");
     }

@@ -616,6 +616,39 @@ int hostile_review_session_probe(CitySession &session, int op)
         sim.primeRandom(1);
         return 0;
     }
+    if (op == 30 || op == 31) {
+        // Review2 nov28 #1: last January's class disagrees with the live
+        // census. 30: a Metropolis on paper, 88,840 people now. 31: a
+        // Capital on paper, 105,000 people now.
+        sim.cityClass = op == 30 ? CC_METROPOLIS : CC_CAPITAL;
+        sim.snapResPop = op == 30 ? 4442 : 5250; // (res + jobs * 8) * 20
+        sim.snapComPop = 0;
+        sim.snapIndPop = 0;
+        sim.snapDataCenterPop = 0;
+        sim.censusSnapshotValid = true;
+        return static_cast<int>(live_population_count(sim));
+    }
+    if (op == 32) {
+        // The deadline's own judgement.
+        sim.doScenarioScore(static_cast<Scenario>(sim.scenario));
+        return 0;
+    }
+    if (op == 33) {
+        // Review2 nov28 #2: an older build's leftover flow (another city's January).
+        sim.cashFlow = 677;
+        return 0;
+    }
+    if (op == 34) {
+        return static_cast<int>(sim.cashFlow);
+    }
+    if (op == 35) {
+        // A January flow of $500, as collectTax would have set it.
+        sim.cashFlow = 500;
+        return 0;
+    }
+    if (op == 36) {
+        return static_cast<int>(sim.cityTime);
+    }
     if (op == 16) {
         // Taxes in hand are what make the road cut affordable. Cash alone
         // would cut the same request much harder.
@@ -1486,6 +1519,10 @@ bool CitySession::load_city(const std::string &path)
     } else {
         sim.holdClockOnce = false;
     }
+    // Review2 nov28 #2: this city's own cash flow, and an older build's
+    // samples of the previous city's flow repaired. Phases 1..9 have not
+    // taken this cycle's census yet (phaseCycle is the next phase to run).
+    sim.settleCashFlowAfterLoad(sim.loadedExactCashFlow, loaded_phase_ >= 1 && loaded_phase_ <= 9);
     recount_population_from_map();
     // Mid-cycle, the live census is only the slices already scanned this
     // week (empty at phase 1, after phase 0's clearCensus). Recounting

@@ -2906,4 +2906,141 @@ void Shell::run_review_checks()
         }
         close_dialog();
     }
+
+    // Review2 nov28 #3: after a pad button, the first finger tap on a tool
+    // in another section of the handheld bar opens that section where the
+    // player can see it; the second tap picks the tool.
+    {
+        auto find_hot = [](const std::vector<Hotspot> &hots, int id, double) -> const Hotspot * {
+            for (auto it = hots.rbegin(); it != hots.rend(); ++it) {
+                if (it->id == id) {
+                    return &*it;
+                }
+            }
+            return nullptr;
+        };
+        const bool slate_before = slate_;
+        const int layout_before = layout_pref_;
+        const int tool_before = tool_index_;
+        int residential = -1;
+        for (int i = 0; i < kToolCount; ++i) {
+            if (std::string(kTools[i].name) == "Residential") {
+                residential = i;
+            }
+        }
+        close_dialog();
+        slate_ = true;
+        layout_pref_ = static_cast<int>(layout_mode::Handheld);
+        apply_skin();
+        select_tool(kToolCount - 1); // Inspect
+        gamepad_nav_ = true;
+        touch_used_ = true;
+        palette_.set_focus(-1);
+        render();
+        const Hotspot *narrow = residential >= 0 ? find_hot(hot_, kQuickTool + residential, 0) : nullptr;
+        if (narrow == nullptr) {
+            fail("the handheld bar has no Residential button");
+            return;
+        }
+        const double narrow_w = narrow->w;
+        on_hotspot(kQuickTool + residential, narrow->x + narrow->w / 2.0, narrow->y + narrow->h / 2.0);
+        render();
+        const Hotspot *opened = find_hot(hot_, kQuickTool + residential, 0);
+        if (opened == nullptr || opened->w <= narrow_w + 0.5 || tool_index_ == residential) {
+            fail("after a pad button, a first tap on Residential did not open its section");
+            return;
+        }
+        on_hotspot(kQuickTool + residential, opened->x + opened->w / 2.0, opened->y + opened->h / 2.0);
+        if (tool_index_ != residential) {
+            fail("a second tap on the opened Residential button did not pick it");
+            return;
+        }
+        gamepad_nav_ = false;
+        touch_used_ = false;
+        select_tool(tool_before);
+        slate_ = slate_before;
+        layout_pref_ = layout_before;
+        apply_skin();
+        render();
+    }
+
+    // Review2 nov28 #4: after a finger drag on a Deck, the line cue says
+    // drag, not the pad's "Hold A".
+    {
+        const bool deck_before = deck_;
+        const bool pad_before = gamepad_nav_;
+        const bool touch_before = touch_used_;
+        deck_ = true;
+        gamepad_nav_ = false;
+        touch_used_ = true;
+        const std::string finger = line_extend_tag();
+        touch_used_ = false;
+        const std::string deck_pad = line_extend_tag();
+        deck_ = deck_before;
+        gamepad_nav_ = pad_before;
+        touch_used_ = touch_before;
+        if (finger != "Drag to extend" || deck_pad.rfind("Hold ", 0) != 0) {
+            fail("the Deck line cue reads \"" + finger + "\" after a finger drag and \"" + deck_pad + "\" on the pad");
+            return;
+        }
+    }
+
+    // Review2 nov28 (queued): on a Deck the Controls window opens on its
+    // first page (Gamepad) with the first dot lit, and each dot opens the
+    // page at that place in the Prev/Next order.
+    {
+        const bool deck_before = deck_;
+        const bool pad_before = gamepad_nav_;
+        deck_ = true;
+        gamepad_nav_ = true;
+        open_dialog(Dialog::Controls);
+        if (controls_page_position(controls_page_) != 0 || !controls_dot_lit(controls_page_, 0) ||
+            controls_dot_lit(controls_page_, 1) || std::string(controls_page_title(controls_page_, deck_)) != "Gamepad") {
+            fail("the Deck Controls window did not open on its first page with the first dot lit");
+            return;
+        }
+        on_hotspot(kPageDot1, 0, 0);
+        const std::string second = controls_page_title(controls_page_, deck_);
+        on_hotspot(kPageDot2, 0, 0);
+        const std::string third = controls_page_title(controls_page_, deck_);
+        on_hotspot(kControlsPrev, 0, 0);
+        const bool back_to_second = controls_dot_lit(controls_page_, 1);
+        if (second != "Keyboard and mouse" || third != "Touch" || !back_to_second) {
+            fail("Deck Controls dots: " + second + ", " + third + (back_to_second ? "" : ", Prev went elsewhere"));
+            return;
+        }
+        close_dialog();
+        deck_ = deck_before;
+        gamepad_nav_ = pad_before;
+    }
+
+    // Review2 nov28 (queued): the hover card's Show power button is a dark
+    // slate pill in the Slate HUD and the Classic chrome button in Classic.
+    {
+        const bool slate_before = slate_;
+        auto face = [&](bool slate) {
+            slate_ = slate;
+            cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, 120, 40);
+            cairo_t *cr = cairo_create(surface);
+            cairo_set_source_rgb(cr, 0.5, 0.0, 0.5);
+            cairo_paint(cr);
+            hover_card_button(cr, 4, 4, 112, 32, "Show _power", kInspectPower);
+            cairo_destroy(cr);
+            cairo_surface_flush(surface);
+            // A spot inside the face, clear of the label.
+            const unsigned char *px = cairo_image_surface_get_data(surface) +
+                                      8 * cairo_image_surface_get_stride(surface) + 10 * 4;
+            const int light = (px[0] + px[1] + px[2]) / 3;
+            cairo_surface_destroy(surface);
+            return light;
+        };
+        const int slate_face = face(true);
+        const int classic_face = face(false);
+        slate_ = slate_before;
+        if (slate_face > 90 || classic_face < 150) {
+            fail("the hover card's Show power button: Slate face " + std::to_string(slate_face) + ", Classic face " +
+                 std::to_string(classic_face));
+            return;
+        }
+    }
 }

@@ -2649,26 +2649,9 @@ void Shell::on_dialog_button(int id)
                 page = (controls_page_ + 1) % 3;
             } else if (id == kControlsPrev) {
                 page = (controls_page_ + 2) % 3;
-            } else if (id == kPageDot0) {
-                page = deck_ ? 1 : 0;
-            } else if (id == kPageDot1) {
-                page = deck_ ? 0 : 1;
             } else {
-                page = 2;
-            }
-            // Page dots are the visible page (keyboard, gamepad, touch), which
-            // a Deck session shows in a different order.
-            if (id == kPageDot0 || id == kPageDot1 || id == kPageDot2) {
-                const int shown = id == kPageDot0 ? 0 : id == kPageDot1 ? 1 : 2;
-                if (!deck_) {
-                    page = shown;
-                } else if (shown == 0) {
-                    page = 1;
-                } else if (shown == 1) {
-                    page = 0;
-                } else {
-                    page = 2;
-                }
+                // A dot is a place in the Prev/Next order, the one it lights.
+                page = id == kPageDot0 ? 0 : id == kPageDot1 ? 1 : 2;
             }
             controls_page_ = page;
             controls_scroll_ = 0;
@@ -3335,9 +3318,15 @@ void Shell::on_hotspot(int id, double x, double y)
             // close for a fingertip. The first tap opens that section at
             // full size; a tap on a full-size slot chooses (Deck review #19).
             const int shown = touch_quick_shown_ >= 0 ? touch_quick_shown_ : tool_index_;
-            if (touch_used_ && handheld_ && !tool_groups::same_section(index, shown)) {
-                touch_quick_shown_ = index;
-                return;
+            if (touch_used_ && handheld_) {
+                // Review2 nov28 #3: a finger on the bar ends the pad's focus
+                // there, so the bar draws the section this tap opens even
+                // after a button press (the pad layout used to ignore it).
+                palette_.set_focus(-1);
+                if (!tool_groups::same_section(index, shown)) {
+                    touch_quick_shown_ = index;
+                    return;
+                }
             }
             touch_quick_shown_ = -1;
             select_tool(index);
@@ -4923,6 +4912,14 @@ bool Shell::take_bound_key(SDL_Keycode key, int mods)
     return token_is_shadowed(binds_, token);
 }
 
+std::string Shell::line_extend_tag() const
+{
+    // Review2 nov28 #4: a finger on a Deck drags, like a mouse. The pad
+    // wording is for the pad (the same rule as the Graphs hint).
+    return (gamepad_nav_ || (deck_ && !touch_used_)) ? std::string("Hold ") + glyph_for(PadConfirm) + " to extend"
+                                                     : std::string("Drag to extend");
+}
+
 void Shell::sync_pointer_cursor()
 {
     if (gamepad_nav_) {
@@ -5478,8 +5475,7 @@ void Shell::refresh_place_cue()
             // kind) is where the next stroke starts, not a refusal. The end
             // tile of a finished line read "Cannot build here" in red.
             cue.mark = static_cast<int>(PlaceMark::Ready) + 1;
-            cue.tag = (gamepad_nav_ || deck_) ? std::string("Hold ") + glyph_for(PadConfirm) + " to extend"
-                                              : std::string("Drag to extend");
+            cue.tag = line_extend_tag();
         }
     }
     map_.set_cue(cue);

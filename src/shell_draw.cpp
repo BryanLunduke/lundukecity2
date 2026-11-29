@@ -2817,8 +2817,14 @@ void Shell::draw_dialog(cairo_t *cr)
                     text_x = x + 16 + thumb_w + 8;
                 }
                 const int info_w = static_cast<int>(std::max(1.0, x + 12 + row_w - text_x - 8));
-                paint_text(cr, body_font(), city_file_title(name), text_x, ry + 4, theme::kTextR, theme::kTextG,
-                           theme::kTextB, info_w);
+                // Review2 nov28 #5: a file that is not a readable city is
+                // greyed, with the reason under it, so it reads as unavailable.
+                if (glance.ok) {
+                    paint_text(cr, body_font(), city_file_title(name), text_x, ry + 4, theme::kTextR, theme::kTextG,
+                               theme::kTextB, info_w);
+                } else {
+                    paint_text(cr, body_font(), city_file_title(name), text_x, ry + 4, sub_r, sub_g, sub_b, info_w);
+                }
                 if (glance.ok || !glance.summary.empty()) {
                     paint_text(cr, ui_font(), glance_stats_line(glance), text_x, ry + 28, sub_r, sub_g, sub_b, info_w);
                 }
@@ -3333,14 +3339,14 @@ void Shell::draw_dialog(cairo_t *cr)
         const double next_w = dp(88);
         // Release nov24 #13: no Prev on the first page, no Next on the last.
         // Left and Right still wrap from the keyboard or pad.
-        const int position = ((controls_page_ % 3) + 3) % 3;
+        const int position = controls_page_position(controls_page_);
         if (position > 0) {
             button(cr, panel.x + margin, footer_y, prev_w, dp(28), "_Prev", kControlsPrev, false);
         }
         const double dots_x = panel.x + (panel.w - dots_w) / 2.0;
         for (int page = 0; page < 3; ++page) {
             const int id = page == 0 ? kPageDot0 : page == 1 ? kPageDot1 : kPageDot2;
-            const bool here = controls_page_index(controls_page_, deck_) == page;
+            const bool here = controls_dot_lit(controls_page_, page);
             button(cr, dots_x + page * (dot + dot_gap), footer_y + dp(6), dot, dot, "", id, false, here);
         }
         if (position < 2) {
@@ -7280,8 +7286,40 @@ void Shell::draw_hover_card(cairo_t *cr)
                     kSlateDim.b);
     }
     if (card.offer_power) {
-        button(cr, card_x + 8, card_y + card_h - dp(34), card_w - 16, dp(26), "Show _power", kInspectPower, false);
+        hover_card_button(cr, card_x + 8, card_y + card_h - dp(34), card_w - 16, dp(26), "Show _power", kInspectPower);
     }
+}
+
+void Shell::hover_card_button(cairo_t *cr, double x, double y, double w, double h, const char *label, int id)
+{
+    if (!slate_) {
+        // Classic keeps its chrome button.
+        button(cr, x, y, w, h, label, id, false);
+        return;
+    }
+    // Review2 nov28 (queued): in the Slate HUD the card's button is a slate
+    // pill like the HUD's own chips, not a Classic white chrome button.
+    push_hot(x, y, w, h, id);
+    push_focus(id);
+    const bool hot = dialog_ == Dialog::None && (hover_id_ == id || focus_id_ == id);
+    const bool pressed = hot && pointer_down_ && hover_id_ == id;
+    const double radius = std::min(static_cast<double>(dp(6)), h / 2.0);
+    slate_round(cr, x, y, w, h, radius, pressed ? kSlateDeep : (hot ? kSlateEdge : kSlatePanel));
+    round_dialog_rect(cr, x, y, w, h, radius);
+    cairo_set_source_rgb(cr, kSlateGoldDim.r, kSlateGoldDim.g, kSlateGoldDim.b);
+    cairo_set_line_width(cr, 1.0);
+    cairo_stroke(cr);
+    if (dialog_ == Dialog::None && focus_id_ == id && gamepad_nav_) {
+        const double gap = 2.0;
+        round_dialog_rect(cr, x - gap, y - gap, w + 2.0 * gap, h + 2.0 * gap, radius + gap);
+        cairo_set_source_rgb(cr, theme::kFocusR, theme::kFocusG, theme::kFocusB);
+        cairo_set_line_width(cr, 2.0);
+        cairo_stroke(cr);
+    }
+    const std::string plain = strip_mnemonic(label);
+    const TextMetrics metrics = measure_text(cr, ui_font(), plain, -1);
+    paint_mnemonic(cr, ui_font(), label, x + (w - metrics.width) / 2.0, y + (h - metrics.height) / 2.0, mnemonics_on(),
+                   kSlateInk.r, kSlateInk.g, kSlateInk.b);
 }
 
 void Shell::draw_minimap_overlay(cairo_t *cr)
@@ -7557,7 +7595,9 @@ void Shell::draw_handheld_hud(cairo_t *cr)
         const int count = kToolCount;
         int shown_tool = palette_.focus() >= 0 ? palette_.focus() : tool_index_;
         const bool finger_bar = touch_used_ && !gamepad_nav_;
-        if (finger_bar && palette_.focus() < 0 && touch_quick_shown_ >= 0) {
+        // The section a tap opened is drawn in the pad layout too, so the
+        // first tap after a button press is not silent (review2 nov28 #3).
+        if (touch_used_ && palette_.focus() < 0 && touch_quick_shown_ >= 0) {
             shown_tool = touch_quick_shown_;
         }
         if (shoulder_hold_dir_ != 0 && shoulder_preview_ >= 0 && shoulder_preview_ < count) {

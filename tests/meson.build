@@ -1412,6 +1412,37 @@ test(
   timeout: 300,
 )
 
+# Review2 nov28 #1, #2: live-population scenario goals; no inherited cash flow.
+review2_nov28 = executable(
+  'review2_nov28',
+  'review2_nov28.cpp',
+  '../src/assets.cpp',
+  '../src/city_session.cpp',
+  '../src/city_events.cpp',
+  '../src/placement_hint.cpp',
+  '../src/special_buildings.cpp',
+  '../src/messages.cpp',
+  '../src/sound_player.cpp',
+  '../src/tools.cpp',
+  include_directories: include_directories('../src'),
+  dependencies: [micropolis_dep, thread_dep, sdl3_dep],
+  cpp_args: [
+    '-DLUNDUKE_CITY_ASSET_DIR="' + lunduke_asset_dir + '"',
+    '-DLUNDUKE_CITY_PACKAGE_VERSION="' + lunduke_package_version + '"',
+    '-DLUNDUKE_CITY_TEST_HOOKS',
+  ],
+)
+
+test(
+  'review2_nov28',
+  review2_nov28,
+  env: [
+    'SDL_AUDIODRIVER=dummy',
+    'SDL_AUDIO_DRIVER=dummy',
+  ],
+  timeout: 300,
+)
+
 # Release nov24 #19: --version and --help print and exit without a window.
 test('cli_version', lunduke_city_exe, args: ['--version'])
 test('cli_help', lunduke_city_exe, args: ['--help'])

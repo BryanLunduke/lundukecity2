@@ -1458,9 +1458,11 @@ bool Micropolis::loadFileDir(const char *filename, const char *dir)
     // Old files only have the capped history byte. A newer trailer, when
     // present, replaces that with the cash flow that was actually collected.
     seedCashFlowHistoryFromMoney();
+    loadedExactCashFlow = false;
     if (data.size() > trailer &&
         read_cash_flow_history(this, data.data() + trailer, data.size() - trailer)) {
         trailer += cash_flow_trailer_bytes();
+        loadedExactCashFlow = true;
     }
     std::size_t wide_bytes = 0;
     if (data.size() > trailer) {
@@ -1785,6 +1787,10 @@ bool Micropolis::loadFile(const char *filename)
     } else {
         taxReceiptKnown = false;
     }
+    // Review2 nov28 #2: not the last city's January flow. The front end
+    // calls settleCashFlowAfterLoad() once it has put back the phase of
+    // the 16-step cycle, which says whether this month's census is in.
+    cashFlow = 0;
 
     return true;
 }
@@ -2357,6 +2363,9 @@ bool Micropolis::loadScenario(Scenario s)
     initFundingLevel();
     updateFunds();
     invalidateMaps();
+    // Review2 nov28 #2: a scenario starts with nothing collected, not with
+    // the last city's January flow.
+    cashFlow = 0;
     initSimLoad = 1;
     doInitialEval = false;
     powerGridFresh = false; // the grid is still the previous city's

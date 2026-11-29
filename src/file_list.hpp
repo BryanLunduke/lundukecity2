@@ -27,6 +27,23 @@ inline std::string file_row_label(const std::string &name)
     return name;
 }
 
+// The name a row shows: a folder without its slash, a city without ".cty".
+// Review2 nov28 #6: rows sort by this, so "San Francisco" comes before
+// "San Francisco 1962" (the extension put the space first).
+inline std::string file_row_sort_label(const std::string &name)
+{
+    std::string label = file_row_label(name);
+    if (!file_row_is_dir(name) && label.size() > 4) {
+        const std::string tail = label.substr(label.size() - 4);
+        if (tail[0] == '.' && std::tolower(static_cast<unsigned char>(tail[1])) == 'c' &&
+            std::tolower(static_cast<unsigned char>(tail[2])) == 't' &&
+            std::tolower(static_cast<unsigned char>(tail[3])) == 'y') {
+            label.resize(label.size() - 4);
+        }
+    }
+    return label;
+}
+
 inline bool natural_less(const std::string &left, const std::string &right)
 {
     std::size_t i = 0;
@@ -90,6 +107,14 @@ inline bool file_row_less(const std::string &left, const std::string &right)
     const bool right_dir = file_row_is_dir(right);
     if (left_dir != right_dir) {
         return left_dir;
+    }
+    const std::string left_label = file_row_sort_label(left);
+    const std::string right_label = file_row_sort_label(right);
+    if (natural_less(left_label, right_label)) {
+        return true;
+    }
+    if (natural_less(right_label, left_label)) {
+        return false;
     }
     return natural_less(file_row_label(left), file_row_label(right));
 }

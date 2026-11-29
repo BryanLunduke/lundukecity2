@@ -892,6 +892,12 @@ enum Scenario {
     SC_COUNT,          ///< Number of scenarios
 };
 
+/**
+ * Dullsville, San Francisco and Hamburg: win with more than this many
+ * people (a Metropolis, the same line getCityClass() draws).
+ */
+static const int METROPOLIS_POPULATION_GOAL = 100000;
+
 /** Bern scenario: win with traffic below this and at least this many people. */
 static const int BERN_TRAFFIC_GOAL = 40;
 static const int BERN_POPULATION_GOAL = 90000;
@@ -2488,6 +2494,9 @@ public:
     /** Fill the parallel history from the capped moneyHist bytes. */
     void seedCashFlowHistoryFromMoney();
 
+    /** After a load: the flow in effect, and older builds' stale samples repaired. */
+    void settleCashFlowAfterLoad(bool exactHistory, bool censusPending);
+
     void setHistory(int historyType, int historyScale,
                     int historyIndex, short historyValue);
 
@@ -2948,6 +2957,9 @@ public:
 
     /** 1 when cashFlowHist holds the real flow, 0 when it is only the cap. */
     unsigned char cashFlowExact[HISTORY_LENGTH / 2];
+
+    /** The last file loaded carried the exact cash-flow trailer (LCF1). */
+    bool loadedExactCashFlow;
 
     float externalMarket;
 
