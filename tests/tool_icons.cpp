@@ -228,5 +228,31 @@ int main()
     }
     // The previous set used matching halls, road/rail strips, and PD/FD letters.
     // This set uses distinct objects; the generator check covers exact pixels.
+    // About paints this path from the data directory. A missing file, or one
+    // cairo will not accept as ARGB32, leaves that icon blank.
+    cairo_surface_t *about = load_png("icons/hicolor/64x64/apps/lunduke-city.png");
+    if (about == nullptr || cairo_image_surface_get_width(about) != 64 ||
+        cairo_image_surface_get_height(about) != 64 ||
+        cairo_image_surface_get_format(about) != CAIRO_FORMAT_ARGB32) {
+        if (about != nullptr) {
+            cairo_surface_destroy(about);
+        }
+        return fail("About icon is not the 64px lunduke-city.png the dialog paints");
+    }
+    cairo_surface_flush(about);
+    const unsigned char *about_px = cairo_image_surface_get_data(about);
+    const int about_stride = cairo_image_surface_get_stride(about);
+    int about_opaque = 0;
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            if (about_px[y * about_stride + x * 4 + 3] >= 16) {
+                ++about_opaque;
+            }
+        }
+    }
+    cairo_surface_destroy(about);
+    if (about_opaque < 64) {
+        return fail("About icon is blank");
+    }
     return 0;
 }

@@ -315,41 +315,49 @@ int main()
     const std::string deb = read_file(root + "/packaging/build-deb.sh");
     const std::string changelog = read_file(root + "/debian/changelog");
     if (desktop.find("Exec=lunduke-city-2 %f") == std::string::npos ||
-        desktop.find("MimeType=application/x-lunduke-city-2;") == std::string::npos) {
+        desktop.find("MimeType=application/x-lunduke-city-2;") == std::string::npos ||
+        desktop.find("application/x-lunduke-city;") == std::string::npos) {
         return fail(17, "the desktop file does not open a .cty");
     }
     if (mime.find("application/x-lunduke-city-2") == std::string::npos ||
-        mime.find("*.cty") == std::string::npos) {
-        return fail(18, "the shared-mime-info file does not describe .cty");
+        mime.find("*.cty") == std::string::npos || mime.find("weight=\"60\"") == std::string::npos) {
+        return fail(18, "the shared-mime-info file does not outrank City 1 on .cty");
     }
     if (triggers.find("/usr/share/mime/packages") == std::string::npos) {
         return fail(19, "the MIME trigger is missing");
     }
-    if (deb.find("VERSION=\"2.0.0\"") == std::string::npos ||
+    if (deb.find("UPSTREAM_VERSION=\"2.0.0\"") == std::string::npos ||
+        deb.find("DEB_VERSION=\"${UPSTREAM_VERSION}-1\"") == std::string::npos ||
         deb.find("shared-mime-info") == std::string::npos ||
-        deb.find("lunduke-city-2.triggers") == std::string::npos) {
-        return fail(20, "the package build does not ship 2.0.0 with the MIME trigger");
+        deb.find("lunduke-city-2.triggers") == std::string::npos ||
+        deb.find("changelog.Debian.gz") == std::string::npos) {
+        return fail(20, "the package build does not ship 2.0.0-1 with the MIME trigger");
     }
-    if (changelog.find("lunduke-city-2 (2.0.0)") == std::string::npos ||
-        changelog.find("Phil <phil@brushpad.local>") == std::string::npos) {
-        return fail(21, "the changelog is not 2.0.0");
+    if (changelog.find("lunduke-city-2 (2.0.0-1)") == std::string::npos ||
+        changelog.find("Initial package of Lunduke City 2 for LCOS 1.1.") == std::string::npos ||
+        changelog.find("LCOS <lcos@lunduke.com>") == std::string::npos) {
+        return fail(21, "the changelog is not 2.0.0-1");
     }
     {
-        // Licenses ship with both packages: NOTICE and COPYING (and the
-        // DejaVu notice) in the deb's doc folder plus the game's own copy
-        // the License viewer reads, and in the Windows folder beside every
-        // MSYS2 package's license folder.
+        // The deb's copyright file is the DEP-5 NOTICE (GPL-3.0-or-later
+        // and the EA terms) and points at Debian's GPL-3 instead of
+        // embedding COPYING. The License viewer still opens
+        // share/lunduke-city-2/licenses/COPYING. Windows keeps its own
+        // copies beside every MSYS2 package's license folder. About paints
+        // the 64px icon from the data directory, not the renamed hicolor icon.
         const std::string meson = read_file(root + "/meson.build");
         const std::string win = read_file(root + "/packaging/windows/package.sh");
         if (deb.find("usr/share/doc/lunduke-city-2/NOTICE") == std::string::npos ||
-            deb.find("usr/share/doc/lunduke-city-2/COPYING") == std::string::npos ||
+            deb.find("rm -f \"$DEST/usr/share/doc/lunduke-city-2/COPYING\"") == std::string::npos ||
+            deb.find("/usr/share/common-licenses/GPL-3") == std::string::npos ||
             deb.find("usr/share/doc/lunduke-city-2/copyright") == std::string::npos ||
             meson.find("'lunduke-city-2' / 'licenses'") == std::string::npos ||
+            meson.find("'lunduke-city-2' / 'icons' / 'hicolor' / '64x64' / 'apps'") == std::string::npos ||
             meson.find("'data/fonts/LICENSE-DejaVu',\n  install_dir: get_option('datadir') / 'doc'") == std::string::npos ||
             win.find("cp \"$src/COPYING\" \"$src/NOTICE\"") == std::string::npos ||
             win.find("LICENSE-DejaVu\" \"$root/share/licenses/$name/\"") == std::string::npos ||
             win.find("$sysroot/share/licenses\"/*") == std::string::npos) {
-            return fail(22, "a package no longer ships NOTICE, COPYING, or the bundled licenses");
+            return fail(22, "a package no longer ships NOTICE, the GPL pointer, or the About icon");
         }
     }
 #endif

@@ -23,6 +23,8 @@
   <provides>
     <binary>lunduke-city-2</binary>
     <mediatype>application/x-lunduke-city-2</mediatype>
+    <!-- Same files City 1 types as application/x-lunduke-city. -->
+    <mediatype>application/x-lunduke-city</mediatype>
   </provides>
   <developer id="com.lunduke">
     <name>The Lunduke Journal</name>
