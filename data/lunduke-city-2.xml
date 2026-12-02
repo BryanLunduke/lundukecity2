@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <!--
+    Lunduke City (application/x-lunduke-city) also globs *.cty and *.CTY
+    and does not set a weight, so shared-mime-info uses the default of 50.
+    weight 60 makes application/x-lunduke-city-2 the type of a .cty file
+    when both packages are installed. The desktop file also lists
+    application/x-lunduke-city, so City 2 is still offered for a file that
+    was already typed as City 1.
+  -->
   <mime-type type="application/x-lunduke-city-2">
     <comment>Lunduke City 2 saved city</comment>
-    <glob pattern="*.cty"/>
-    <glob pattern="*.CTY"/>
+    <glob pattern="*.cty" weight="60"/>
+    <glob pattern="*.CTY" weight="60"/>
   </mime-type>
 </mime-info>

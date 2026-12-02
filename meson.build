@@ -55,6 +55,13 @@ foreach size : ['16', '32', '48', '64', '128', '256']
     install_dir: get_option('datadir') / 'icons' / 'hicolor' / (size + 'x' + size) / 'apps',
   )
 endforeach
+# About and the window icon load this exact path from the data directory
+# (ui_data_file: share/lunduke-city-2/icons/hicolor/64x64/apps/lunduke-city.png).
+# The hicolor installs above are renamed lunduke-city-2.png for Icon=.
+install_data(
+  'data/icons/hicolor/64x64/apps/lunduke-city.png',
+  install_dir: get_option('datadir') / 'lunduke-city-2' / 'icons' / 'hicolor' / '64x64' / 'apps',
+)
 install_subdir(
   'third_party/micropolis-assets',
   install_dir: get_option('datadir') / 'lunduke-city-2',

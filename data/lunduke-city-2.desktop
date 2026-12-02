@@ -6,5 +6,10 @@ Icon=lunduke-city-2
 Terminal=false
 Type=Application
 Categories=Game;Simulation;
-MimeType=application/x-lunduke-city-2;
+# *.cty is also claimed by Lunduke City (application/x-lunduke-city), whose
+# shared-mime-info glob has no weight (default 50). City 2's glob uses
+# weight 60, so a .cty is typed as application/x-lunduke-city-2 when both
+# are installed. Listing City 1's type still offers City 2 for a file that
+# was already typed as City 1.
+MimeType=application/x-lunduke-city-2;application/x-lunduke-city;
 StartupNotify=true
