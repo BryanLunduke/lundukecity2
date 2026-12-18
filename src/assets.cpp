@@ -13,6 +13,9 @@
 
 #ifndef _WIN32
 #include <unistd.h>
+#ifdef __HAIKU__
+#include <OS.h>
+#endif
 #else
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -52,6 +55,22 @@ std::string exe_dir()
         return {};
     }
     return path.substr(0, slash);
+#elif defined(__HAIKU__)
+    // Haiku has no /proc; the team's B_APP_IMAGE is the executable.
+    image_info info;
+    int32 cookie = 0;
+    while (get_next_image_info(B_CURRENT_TEAM, &cookie, &info) == B_OK) {
+        if (info.type != B_APP_IMAGE) {
+            continue;
+        }
+        std::string path(info.name);
+        const auto slash = path.find_last_of('/');
+        if (slash == std::string::npos) {
+            return {};
+        }
+        return path.substr(0, slash);
+    }
+    return {};
 #else
     char buf[4096];
     const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof(buf) - 1);

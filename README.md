@@ -62,6 +62,12 @@ packaging/windows/build-windows.sh
 
 The script builds a signature-checked MSYS2 sysroot (SDL3, Cairo, Pango, and DejaVu) and configures Meson with `cross/mingw-w64-x86_64.txt`. The zip is self-contained: unzip it and run `bin\lunduke-city-2.exe`. `JOBS` sets the compile parallelism (the default is 4). `LUNDUKE_WIN_TESTS=0` skips the Wine tests.
 
+## Haiku
+
+Haiku x86_64 and Beacon (riscv64) builds, the cross files, and the
+self-contained Haiku zip are described in [HAIKU.md](HAIKU.md). On Haiku,
+settings and recovery files live in `~/config/settings/lunduke-city-2`.
+
 ## Controls
 
 Mouse and keyboard work as in Lunduke City.

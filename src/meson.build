@@ -83,3 +83,35 @@ lunduke_city_exe = executable(
   cpp_args: lunduke_city_cpp_args,
   install: true,
 )
+
+# Haiku: attach the application resources (signature, version, .cty type,
+# icon) from data/haiku with rc + xres, and add a Deskbar menu entry.
+# A cross build lists rc and xres (the host tools from a Haiku build) in
+# its cross file, see cross/haiku-riscv64.txt.
+if host_machine.system() == 'haiku'
+  haiku_rc = find_program('rc', required: false)
+  haiku_xres = find_program('xres', required: false)
+  if haiku_rc.found() and haiku_xres.found()
+    haiku_rsrc = custom_target(
+      'lunduke-city-2.rsrc',
+      input: '../data/haiku/lunduke-city-2.rdef',
+      output: 'lunduke-city-2.rsrc',
+      depend_files: files('../data/haiku/lunduke-city-2-icons.rdef'),
+      command: [haiku_rc, '-I', meson.project_source_root() / 'data' / 'haiku', '-o', '@OUTPUT@', '@INPUT@'],
+      build_by_default: true,
+    )
+    meson.add_install_script(
+      files('../data/haiku/add-resources.sh'),
+      haiku_xres.full_path(),
+      get_option('bindir') / 'lunduke-city-2',
+      haiku_rsrc,
+    )
+  else
+    warning('rc or xres not found: the Haiku binary gets no icon or signature')
+  endif
+  install_symlink(
+    'Lunduke City 2',
+    pointing_to: get_option('prefix') / get_option('bindir') / 'lunduke-city-2',
+    install_dir: get_option('datadir') / 'deskbar' / 'menu' / 'Applications',
+  )
+endif
