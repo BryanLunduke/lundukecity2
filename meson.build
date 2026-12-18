@@ -23,38 +23,43 @@ subdir('src')
 subdir('tests')
 subdir('tools')
 
-install_data(
-  'data/lunduke-city-2.desktop',
-  install_dir: get_option('datadir') / 'applications',
-)
-install_data(
-  'data/com.lunduke.LundukeCity2.metainfo.xml',
-  install_dir: get_option('datadir') / 'metainfo',
-)
-appstreamcli = find_program('appstreamcli', required: false)
-if appstreamcli.found()
-  test(
-    'metainfo',
-    appstreamcli,
-    args: ['validate', '--no-net', files('data/com.lunduke.LundukeCity2.metainfo.xml')],
-  )
-endif
-install_data(
-  'data/lunduke-city-2.xml',
-  install_dir: get_option('datadir') / 'mime' / 'packages',
-)
-install_data(
-  'data/lunduke-city.svg',
-  rename: 'lunduke-city-2.svg',
-  install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps',
-)
-foreach size : ['16', '32', '48', '64', '128', '256']
+# Freedesktop integration (menu entry, AppStream, MIME type, hicolor
+# icons). Haiku has none of these; src/meson.build gives the binary its
+# Haiku resources and a Deskbar entry instead.
+if host_machine.system() != 'haiku'
   install_data(
-    'data/icons/hicolor/' + size + 'x' + size + '/apps/lunduke-city.png',
-    rename: 'lunduke-city-2.png',
-    install_dir: get_option('datadir') / 'icons' / 'hicolor' / (size + 'x' + size) / 'apps',
+    'data/lunduke-city-2.desktop',
+    install_dir: get_option('datadir') / 'applications',
   )
-endforeach
+  install_data(
+    'data/com.lunduke.LundukeCity2.metainfo.xml',
+    install_dir: get_option('datadir') / 'metainfo',
+  )
+  appstreamcli = find_program('appstreamcli', required: false)
+  if appstreamcli.found()
+    test(
+      'metainfo',
+      appstreamcli,
+      args: ['validate', '--no-net', files('data/com.lunduke.LundukeCity2.metainfo.xml')],
+    )
+  endif
+  install_data(
+    'data/lunduke-city-2.xml',
+    install_dir: get_option('datadir') / 'mime' / 'packages',
+  )
+  install_data(
+    'data/lunduke-city.svg',
+    rename: 'lunduke-city-2.svg',
+    install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps',
+  )
+  foreach size : ['16', '32', '48', '64', '128', '256']
+    install_data(
+      'data/icons/hicolor/' + size + 'x' + size + '/apps/lunduke-city.png',
+      rename: 'lunduke-city-2.png',
+      install_dir: get_option('datadir') / 'icons' / 'hicolor' / (size + 'x' + size) / 'apps',
+    )
+  endforeach
+endif
 # About and the window icon load this exact path from the data directory
 # (ui_data_file: share/lunduke-city-2/icons/hicolor/64x64/apps/lunduke-city.png).
 # The hicolor installs above are renamed lunduke-city-2.png for Icon=.

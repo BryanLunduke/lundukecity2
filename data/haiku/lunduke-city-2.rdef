@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Haiku application resources for Lunduke City 2: the signature SDL's
+// BApplication picks up, the version shown by Tracker's Get Info, the
+// .cty file type, and the icon (lunduke-city-2-icons.rdef).
+
+resource app_signature "application/x-vnd.Lunduke-City2";
+
+resource app_flags B_MULTIPLE_LAUNCH;
+
+resource app_version {
+	major = 2,
+	middle = 0,
+	minor = 0,
+	variety = B_APPV_FINAL,
+	internal = 0,
+	short_info = "Lunduke City 2",
+	long_info = "Lunduke City 2 2.0.0, a city-building game. GPL-3.0-or-later; see NOTICE."
+};
+
+resource file_types message {
+	"types" = "application/x-lunduke-city-2"
+};
+
+#include "lunduke-city-2-icons.rdef"
