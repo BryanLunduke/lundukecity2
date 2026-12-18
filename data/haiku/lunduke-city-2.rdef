@@ -3,7 +3,7 @@
 // BApplication picks up, the version shown by Tracker's Get Info, the
 // .cty file type, and the icon (lunduke-city-2-icons.rdef).
 
-resource app_signature "application/x-vnd.Lunduke-City2";
+resource app_signature "application/x-vnd.lunduke-city-2";
 
 resource app_flags B_MULTIPLE_LAUNCH;
 
