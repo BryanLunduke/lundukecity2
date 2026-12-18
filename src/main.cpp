@@ -14,6 +14,13 @@
 #include <cstdlib>
 #endif
 
+#ifdef __HAIKU__
+#include <SDL3/SDL_filesystem.h>
+#include <cstdlib>
+#include <string>
+#include <unistd.h>
+#endif
+
 #ifndef LUNDUKE_CITY_PACKAGE_VERSION
 #define LUNDUKE_CITY_PACKAGE_VERSION "2.0.0"
 #endif
@@ -44,6 +51,21 @@ int main(int argc, char **argv)
     // Setting PANGOCAIRO_BACKEND=win32 beforehand restores native fonts.
     if (std::getenv("PANGOCAIRO_BACKEND") == nullptr) {
         _putenv_s("PANGOCAIRO_BACKEND", "fc");
+    }
+#endif
+#ifdef __HAIKU__
+    // A self-contained Haiku folder carries its own fontconfig (lib/) and a
+    // fonts.conf in etc/fonts that points at the system font folders. Use
+    // it unless the environment already names a configuration.
+    if (std::getenv("FONTCONFIG_FILE") == nullptr) {
+        if (const char *base = SDL_GetBasePath()) {
+            const std::string fonts = std::string(base) + "etc/fonts";
+            const std::string conf = fonts + "/fonts.conf";
+            if (::access(conf.c_str(), R_OK) == 0) {
+                setenv("FONTCONFIG_PATH", fonts.c_str(), 1);
+                setenv("FONTCONFIG_FILE", conf.c_str(), 1);
+            }
+        }
     }
 #endif
     return run_shell(argc, argv);
