@@ -6,7 +6,8 @@
 //
 // Each running City writes its own recovery file,
 // $XDG_STATE_HOME/lunduke-city-2/recovery-<time>-<pid>.cty (else
-// ~/.local/state/lunduke-city-2; on Windows, %LOCALAPPDATA%\lunduke-city-2),
+// ~/.local/state/lunduke-city-2; on Windows, %LOCALAPPDATA%\lunduke-city-2;
+// on Haiku, ~/config/settings/lunduke-city-2 beside the settings),
 // with a small ".info" sidecar naming the city,
 // the file it came from, and when it was written. The city file is written
 // by the engine's atomic save, so a crash mid-write keeps the previous
@@ -41,6 +42,10 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
+
+#ifdef __HAIKU__
+#include "platform.hpp" // haiku_user_dir()
 #endif
 
 namespace city_recovery {
@@ -97,6 +102,10 @@ inline std::string state_base()
         return {};
     }
     return std::string(home) + "\\AppData\\Local";
+#elif defined(__HAIKU__)
+    // Haiku has no XDG state directory; keep recovery files with the
+    // settings (B_USER_SETTINGS_DIRECTORY).
+    return haiku_user_dir(B_USER_SETTINGS_DIRECTORY);
 #else
     const char *xdg = std::getenv("XDG_STATE_HOME");
     if (xdg != nullptr && xdg[0] == '/') {

@@ -12,6 +12,10 @@
 #include <string>
 #include <system_error>
 
+#ifdef __HAIKU__
+#include <FindDirectory.h>
+#endif
+
 inline bool path_is_absolute(const std::string &path)
 {
     if (path.empty()) {
@@ -48,6 +52,19 @@ inline std::string user_home_dir()
     return home;
 #endif
 }
+
+#ifdef __HAIKU__
+// A Haiku per-user directory (B_USER_SETTINGS_DIRECTORY is
+// ~/config/settings). find_directory() is in libroot, no libbe needed.
+inline std::string haiku_user_dir(directory_which which)
+{
+    char buf[B_PATH_NAME_LENGTH];
+    if (find_directory(which, -1, true, buf, sizeof(buf)) != B_OK || buf[0] != '/') {
+        return {};
+    }
+    return buf;
+}
+#endif
 
 // ~/.config/lunduke-city-2, used when XDG_CONFIG_HOME is unset and as the
 // source of a one-time copy when that variable points somewhere new.
@@ -105,7 +122,8 @@ inline void migrate_legacy_config(const std::string &dest)
     }
 }
 
-// Config lives here, never under an XFCE tree. On Windows this is
+// Config lives here, never under an XFCE tree. On Haiku this is
+// ~/config/settings/lunduke-city-2 (B_USER_SETTINGS_DIRECTORY). On Windows this is
 // %APPDATA%\lunduke-city-2. On POSIX an absolute XDG_CONFIG_HOME wins;
 // otherwise the directory is ~/.config/lunduke-city-2. A relative
 // XDG_CONFIG_HOME is ignored, matching the XDG base-directory spec.
@@ -122,6 +140,12 @@ inline std::string city_config_dir()
         return {};
     }
     return home + "\\AppData\\Roaming\\lunduke-city-2";
+#elif defined(__HAIKU__)
+    const std::string settings = haiku_user_dir(B_USER_SETTINGS_DIRECTORY);
+    if (settings.empty()) {
+        return {};
+    }
+    return settings + "/lunduke-city-2";
 #else
     const char *xdg = std::getenv("XDG_CONFIG_HOME");
     std::string dir;
