@@ -84,7 +84,7 @@ lunduke-city-2/
 A zip made on Linux has no Haiku file attributes, so Tracker shows a generic
 icon until `mimeset -f lunduke-city-2` is run once (the icon is in the
 binary's resources; Deskbar shows it either way). Zipping the folder on Haiku
-after `mimeset` keeps the attributes.
+after `mimeset` keeps the attributes; the published zips were made that way.
 
 ## Tested
 
