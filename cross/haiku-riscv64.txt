@@ -1,0 +1,41 @@
+# Meson cross file: Haiku riscv64 from Linux, with a Haiku cross toolchain
+# (a Haiku build's generated.riscv64/cross-tools-riscv64) and a sysroot that
+# holds haiku_devel plus the HaikuPorts cairo, pango (and _devel) packages
+# extracted under <sysroot>/boot/system. HaikuPorts has no riscv64 libsdl3
+# yet: build SDL3 (its Haiku backend is upstream) into the same sysroot.
+# Set the paths in [constants] or override them with a second --cross-file:
+#   meson setup build-haiku --cross-file cross/haiku-riscv64.txt \
+#     --prefix=/boot/system --datadir=data
+# A native build on Haiku needs no cross file:
+#   pkgman install libsdl3_devel cairo_devel pango_devel meson ninja
+#   meson setup build --prefix=/boot/system --datadir=data
+
+[constants]
+toolchain = '/opt/haiku/cross-tools-riscv64/bin/riscv64-unknown-haiku-'
+sysroot = '/opt/haiku/sysroot-riscv64'
+haiku_tools = '/opt/haiku/tools'
+
+[binaries]
+c = [toolchain + 'gcc', '--sysroot=' + sysroot]
+cpp = [toolchain + 'g++', '--sysroot=' + sysroot]
+ar = toolchain + 'ar'
+strip = toolchain + 'strip'
+pkg-config = 'pkg-config'
+rc = haiku_tools + '/rc'
+xres = haiku_tools + '/xres'
+
+# The riscv64 cross gcc links only the static libgcc; the unwinder
+# (_Unwind_Resume) is in libgcc_s, as on native Haiku.
+[built-in options]
+cpp_link_args = ['-lgcc_s']
+
+[properties]
+sys_root = sysroot
+pkg_config_libdir = sysroot + '/boot/system/develop/lib/pkgconfig'
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'haiku'
+cpu_family = 'riscv64'
+cpu = 'riscv64'
+endian = 'little'
