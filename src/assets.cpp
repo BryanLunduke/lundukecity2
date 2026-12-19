@@ -20,6 +20,13 @@
 #include <windows.h>
 #endif
 
+#if defined(__APPLE__)
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <stdint.h>
+#include <stdlib.h>
+#endif
+
 namespace {
 
 bool is_asset_root(const std::string &path)
@@ -52,6 +59,23 @@ std::string exe_dir()
         return {};
     }
     return path.substr(0, slash);
+#elif defined(__APPLE__)
+    char buf[4096];
+    uint32_t size = static_cast<uint32_t>(sizeof(buf));
+    if (_NSGetExecutablePath(buf, &size) != 0) {
+        return {};
+    }
+    char resolved[PATH_MAX];
+    const char *exe = buf;
+    if (::realpath(buf, resolved) != nullptr) {
+        exe = resolved;
+    }
+    std::string path(exe);
+    const auto slash = path.find_last_of('/');
+    if (slash == std::string::npos) {
+        return {};
+    }
+    return path.substr(0, slash);
 #else
     char buf[4096];
     const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof(buf) - 1);
@@ -67,6 +91,19 @@ std::string exe_dir()
     return path.substr(0, slash);
 #endif
 }
+
+#if defined(__APPLE__)
+// Lunduke City 2.app/Contents/MacOS/<exe> keeps its data in Contents/Resources.
+std::string apple_bundle_resources()
+{
+    const std::string dir = exe_dir();
+    const std::string suffix = "/Contents/MacOS";
+    if (dir.size() < suffix.size() || dir.compare(dir.size() - suffix.size(), suffix.size(), suffix) != 0) {
+        return {};
+    }
+    return dir.substr(0, dir.size() - std::string("/MacOS").size()) + "/Resources";
+}
+#endif
 
 std::string parent_dir(std::string path)
 {
@@ -124,6 +161,17 @@ std::vector<std::string> asset_candidates()
     // Set for unit tests only. The installed executable is not compiled
     // with a source-tree path, so a package cannot fall back into a build.
     candidates.emplace_back(LUNDUKE_CITY_ASSET_DIR);
+#endif
+#if defined(__APPLE__)
+    // The bundled .app must find Contents/Resources even when a Homebrew
+    // prefix copy of the game data is also installed.
+    {
+        const std::string resources = apple_bundle_resources();
+        if (!resources.empty()) {
+            candidates.push_back(resources + "/micropolis-assets");
+            add_layout(candidates, resources, "share/lunduke-city-2/micropolis-assets");
+        }
+    }
 #endif
 #if defined(CITY_DATA_DIR)
     // Prefix data dir from the build (share/lunduke-city-2/micropolis-assets).
@@ -219,6 +267,15 @@ std::string ui_data_file(const std::string &relative)
         return {};
     }
     std::vector<std::string> roots;
+#if defined(__APPLE__)
+    {
+        const std::string resources = apple_bundle_resources();
+        if (!resources.empty()) {
+            roots.push_back(resources);
+            add_layout(roots, resources, "share/lunduke-city-2");
+        }
+    }
+#endif
 #if defined(CITY_UI_DIR)
     if (CITY_UI_DIR[0] != '\0') {
         roots.emplace_back(CITY_UI_DIR);
@@ -269,6 +326,15 @@ std::string ui_data_file(const std::string &relative)
 std::vector<std::string> license_candidates(const std::string &name)
 {
     std::vector<std::string> dirs;
+#if defined(__APPLE__)
+    {
+        const std::string resources = apple_bundle_resources();
+        if (!resources.empty()) {
+            dirs.push_back(resources + "/licenses");
+            dirs.push_back(resources);
+        }
+    }
+#endif
 #if defined(CITY_UI_DIR)
     // The game's own copy: share/lunduke-city-2/licenses.
     if (CITY_UI_DIR[0] != '\0') {

@@ -8,10 +8,11 @@
 #include <vector>
 
 // Places the game looks for images/ and res/. Search order is the
-// LUNDUKE_CITY_ASSETS override, the configured install directory, then
-// exe-relative install and source-tree layouts (share/ next to bin/, and
-// third_party/ above the executable). The process's current directory is
-// never searched, and the lookup does not require a directory named build.
+// LUNDUKE_CITY_ASSETS override, a macOS app bundle's Contents/Resources,
+// the configured install directory, then exe-relative install and
+// source-tree layouts (share/ next to bin/, and third_party/ above the
+// executable). The process's current directory is never searched, and
+// the lookup does not require a directory named build.
 std::vector<std::string> asset_candidates();
 
 // Directory that contains images/ and res/ from the vendored Micropolis assets.
