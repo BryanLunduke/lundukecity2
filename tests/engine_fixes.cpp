@@ -11,7 +11,9 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#if defined(__GLIBC__) || defined(__linux__)
 #include <malloc.h>
+#endif
 #include <string>
 #include <vector>
 

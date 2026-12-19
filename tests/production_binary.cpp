@@ -315,7 +315,48 @@ bool load_ranges(const std::vector<unsigned char> &bytes, std::vector<std::pair<
         }
         return true;
     }
-    error = "the city binary is not a little-endian ELF64 or a PE image";
+    // Mach-O 64-bit little-endian (macOS). Scan each segment's file bytes.
+    if (bytes.size() >= 32 && bytes[0] == 0xcf && bytes[1] == 0xfa && bytes[2] == 0xed && bytes[3] == 0xfe) {
+        const std::uint32_t ncmds = read32(bytes, 16);
+        const std::uint32_t sizeofcmds = read32(bytes, 20);
+        if (static_cast<std::uint64_t>(32) + sizeofcmds > bytes.size()) {
+            error = "the city binary has a bad Mach-O load command table";
+            return false;
+        }
+        std::size_t off = 32;
+        for (std::uint32_t i = 0; i < ncmds; ++i) {
+            if (off + 8 > bytes.size()) {
+                error = "the city binary has a bad Mach-O load command";
+                return false;
+            }
+            const std::uint32_t cmd = read32(bytes, off);
+            const std::uint32_t cmdsize = read32(bytes, off + 4);
+            if (cmdsize < 8 || off + cmdsize > bytes.size()) {
+                error = "the city binary has a bad Mach-O load command";
+                return false;
+            }
+            // LC_SEGMENT_64
+            if (cmd == 0x19 && cmdsize >= 72) {
+                const std::uint64_t fileoff = read64(bytes, off + 40);
+                const std::uint64_t filesize = read64(bytes, off + 48);
+                if (filesize > 0) {
+                    if (fileoff + filesize > bytes.size()) {
+                        error = "a Mach-O segment runs past the end of the binary";
+                        return false;
+                    }
+                    ranges.emplace_back(static_cast<std::size_t>(fileoff),
+                                        static_cast<std::size_t>(fileoff + filesize));
+                }
+            }
+            off += cmdsize;
+        }
+        if (ranges.empty()) {
+            error = "the city binary has no load segment";
+            return false;
+        }
+        return true;
+    }
+    error = "the city binary is not a little-endian ELF64, Mach-O, or a PE image";
     return false;
 }
 

@@ -61,6 +61,7 @@
 #include <initializer_list>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -7609,8 +7610,10 @@ void Shell::draw_handheld_hud(cairo_t *cr)
         const int label_tool = (shoulder_hold_dir_ != 0 && shoulder_preview_ >= 0 && shoulder_preview_ < count)
                                    ? shoulder_preview_
                                    : tool_index_;
-        double xs[kToolCount] = {};
-        double ws[kToolCount] = {};
+        // kToolCount is an extern const int, so a stack array of that length
+        // is a VLA. Clang on macOS rejects a VLA with an initializer.
+        std::vector<double> xs(static_cast<std::size_t>(count), 0.0);
+        std::vector<double> ws(static_cast<std::size_t>(count), 0.0);
         const double big = static_cast<double>(quick_h_);
         // The L1/R1 glyph chips sit outside the bar on both ends. Touch
         // hides them and gives the bar their width (Deck review #19).
